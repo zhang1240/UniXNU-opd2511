@@ -1,24 +1,27 @@
 # Build SILICIUM_UEFI.fd for opd2511 on a GitHub runner.
 #
-# WHY THIS FILE EXISTS: this host can fetch the source (measured, see probe.md) but
-# cannot install an EDK II toolchain — `apt-get update` inside a container never
-# completes here (update_rc=124 after 200 s, then "E: Unable to locate package
-# python3"). A GitHub runner has the opposite problem: fast network and working apt.
-# So the compile step belongs here, not on the workstation.
+# LOCATION MATTERS: GitHub only discovers workflow files under
+# `.github/workflows/`. This file lives there so it appears in the Actions tab and
+# `workflow_dispatch` works. Do not copy it back into `uefi/` — one copy or none.
+#
+# WHY THIS WORKFLOW EXISTS: the workstation can fetch the source (measured, see
+# uefi/probe.md) but cannot install an EDK II toolchain — `apt-get update` inside a
+# container never completes there (update_rc=124 after 200 s, then "E: Unable to
+# locate package python3"). A runner has the opposite problem: working apt and a fast
+# clone. So the compile step belongs here.
 #
 # WHERE THE COMMANDS COME FROM — not invented:
 #   * `./unixnu defconfig` + `./unixnu build firmware --uefi <Mu-Silicium>`:
-#     UniXNU's own docs/porting/uefi-firmware.md ("Build").
+#     UniXNU's docs/porting/uefi-firmware.md ("Build").
 #   * Mu-Silicium's bootstrap: `./setup_env.sh -p apt` and
 #     `python3 build_uefi.py -d <codename>` — Mu-Silicium/Building.md.
-#   * runner image + apt bootstrap shape: Mu-Silicium/.github/workflows/active_devices.yml
-#     (`runs-on: ubuntu-24.04`, `bash ./setup_env.sh -p apt`).
+#   * runner image + apt bootstrap shape:
+#     Mu-Silicium/.github/workflows/active_devices.yml (`ubuntu-24.04`).
 #
-# THIS WORKFLOW HAS NEVER BEEN RUN. It is a proposal written from those files; treat
-# the first run as a debugging session, not as verification.
-#
-# Nothing here claims the firmware boots. A .fd artifact is a build product, not a
-# hardware result.
+# THIS WORKFLOW HAS NEVER BEEN RUN. Treat the first dispatch as a debugging session.
+# Nothing here claims the firmware boots: a .fd artifact is a build product, not a
+# hardware result. When opd2511Pkg does not exist yet, the run is a negative result
+# and says so in the job summary.
 
 name: build uefi (opd2511)
 
@@ -27,18 +30,18 @@ on:
   push:
     paths:
       - 'uefi/**'
+      - '.github/workflows/build-uefi.yml'
 
 env:
-  # Pinned, not floating. Same commit uefi/README.md and probe.md name.
+  # Pinned, not floating. Same commit uefi/README.md and uefi/probe.md name.
   MU_SILICIUM_REPO: Project-Silicium/Mu-Silicium
   MU_SILICIUM_SHA: 08427148f2f344615b0106922aefdfaea6f1269c
   UNIXNU_REPO: UniXNU/UniXNU
   DEVICE_REPO: zhang1240/UniXNU-opd2511
-  # The device repo is checked out at its default branch on purpose. No device SHA
-  # is pinned here: the commit that was current when this file was written is the
-  # one being rewritten out of the device repo's history, and a workflow must not be
-  # the place a purged SHA survives. The upstream device RECORD carries the pinned
-  # revision at submission time; the workflow follows `main`.
+  # The device repo is followed at its default branch on purpose. No device SHA is
+  # pinned here: the commit current when this file was written is being rewritten out
+  # of that repo's history, and a public workflow must not be where a purged SHA
+  # survives. The pinned revision belongs in the upstream device record.
   DEVICE_REF: main
   # Upstream's own entry point for one device (Mu-Silicium/Building.md).
   DEVICE_CODENAME: opd2511
@@ -63,40 +66,34 @@ jobs:
         run: |
           set -eu
           dsc="Mu-Silicium/Platforms/Oppo/opd2511Pkg/opd2511.dsc"
+          sha=$(cd Mu-Silicium && git rev-parse HEAD)
           if [ -f "$dsc" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
-            echo "found $dsc"
+            echo "found $dsc at $sha"
             {
               echo "### opd2511Pkg: present"
-              echo "Building \`$dsc\` from Mu-Silicium @ $(cd Mu-Silicium && git rev-parse --short HEAD)."
+              echo
+              echo "Building \`$dsc\` from Mu-Silicium @ \`$sha\`."
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Platforms/Oppo/opd2511Pkg/opd2511.dsc is not in Mu-Silicium @ 0842714 — nothing to build yet. See uefi/README.md section 5."
+            echo "::warning::Platforms/Oppo/opd2511Pkg/opd2511.dsc is not in Mu-Silicium @ $sha — nothing to build yet. See uefi/README.md section 5."
             # A skipped job looks green at a glance. Say it in the run summary, in
             # words, so nobody reads this run as a passing build.
             {
               echo "### opd2511Pkg: NOT PRESENT — no firmware was built"
               echo
-              echo "Mu-Silicium @ $(cd Mu-Silicium && git rev-parse --short HEAD) has no"
+              echo "Mu-Silicium @ \`$sha\` has no"
               echo "\`Platforms/Oppo/opd2511Pkg/opd2511.dsc\`, so the build job was skipped."
-              echo "This run proves nothing about the firmware; it is a negative result."
+              echo
+              echo "**This run proves nothing about the firmware; it is a negative result.**"
               echo
               echo "Vendors present at that commit: $(ls -1 Mu-Silicium/Platforms | tr '\n' ' ')"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Report what the tree does contain
-        run: |
-          set -eu
-          echo "Platforms/ vendors at this commit:"
-          ls -1 Mu-Silicium/Platforms
-          echo
-          echo "SHA the artifact name will carry:"
-          (cd Mu-Silicium && git rev-parse HEAD)
-
-  # The real build. Skipped until the package exists — a skipped job is an honest
-  # signal, a red job with "file not found" is noise.
+  # The real build. Skipped until the package exists — a skipped job with an explicit
+  # summary is an honest signal; a red job with "file not found" is noise.
   build-firmware:
     needs: check-package
     if: needs.check-package.outputs.present == 'true'
@@ -145,10 +142,15 @@ jobs:
 
       - name: Locate the FD and record its identity
         id: fd
+        working-directory: ${{ github.workspace }}
         run: |
           set -eu
-          fd=$(find . -path '*opd2511Pkg*' -name 'SILICIUM_UEFI.fd' | head -1)
-          if [ -z "$fd" ]; then
+          # Every candidate is printed; the newest wins. The runner's checkout layout
+          # is not this workstation's, so nothing here assumes a particular Build/ path.
+          echo "SILICIUM_UEFI.fd candidates:"
+          find . -name 'SILICIUM_UEFI.fd' -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | tee /tmp/fd-list.txt || true
+          fd=$(awk 'NR==1 {print $2}' /tmp/fd-list.txt)
+          if [ -z "${fd:-}" ]; then
             echo "::error::build finished but no SILICIUM_UEFI.fd was found; check [firmware].fd in board.toml"
             exit 1
           fi
@@ -161,8 +163,7 @@ jobs:
       - name: Upload the firmware volume
         uses: actions/upload-artifact@v4
         with:
-          # The pinned SHA is in the name so two builds cannot be confused even if
-          # the pin is moved later.
+          # SHA in the name so two builds cannot be confused even if the pin moves.
           name: SILICIUM_UEFI-opd2511-${{ steps.fd.outputs.mu_silicium }}
           path: ${{ steps.fd.outputs.path }}
           if-no-files-found: error

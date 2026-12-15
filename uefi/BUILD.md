@@ -1,6 +1,7 @@
 # Building the firmware where the network is fast
 
-`build.yml` compiles the firmware volume on a GitHub runner instead of on this
+`.github/workflows/build-uefi.yml` compiles the firmware volume on a GitHub runner
+instead of on this
 workstation. This file says why, exactly what the workflow runs, where each command
 came from, and what it still cannot tell you.
 
@@ -62,7 +63,8 @@ exists.
 
 ## 3. Where each command comes from
 
-Nothing in `build.yml` is invented. Provenance, so a maintainer can check it:
+Nothing in `.github/workflows/build-uefi.yml` is invented. Provenance, so a
+maintainer can check it:
 
 | Command / setting | Source |
 | --- | --- |
@@ -111,7 +113,7 @@ The workflow is dispatched by hand or on a push touching `uefi/**`:
 
 ```sh
 # after pushing this repo, or from the Actions tab:
-gh workflow run build.yml
+gh workflow run build-uefi.yml
 ```
 
 I cannot run it for you: it executes on GitHub, on an account that owns the fork,

@@ -309,7 +309,8 @@ What the network would need to look like for the port to continue, in one senten
 needs no registry access at all and is probably the cheapest next experiment: the
 container only has to *compile*, so the toolchain can live on the host.
 
-That is written up as an actual proposal in [build.yml](build.yml) and
+That is written up as an actual proposal in
+[../../.github/workflows/build-uefi.yml](../.github/workflows/build-uefi.yml) and
 [BUILD.md](BUILD.md): compile on a GitHub runner, which has fast network and a
 working `apt`, and where the ~5 GB recursive checkout is minutes instead of hours.
 Neither file has been run.
