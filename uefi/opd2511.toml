@@ -15,10 +15,18 @@
 # Boot Shim Configs
 #
 [boot_shim]
-# TODO(measure): whether this unit's ABL checks the ARM64 image header at the start
-# of the kernel field. Every Qualcomm platform here sets true; this board's boot
-# header is v4 with ramdisk_size 0 (docs/boot-image.md), which does not settle it.
-requires_kernel_header = true
+# CHOSEN, NOT MEASURED: whether this unit's ABL insists on the ARM64 image header.
+#
+# Set to false because `true` cannot satisfy unixnu's compile_shim check with this
+# Mu-Silicium: bootimg.py:38-42 expects shim[56:60] == "ARM\x64" and
+# struct.unpack_from("<QQ", shim, 8) == (base, len(shim) + size), while Mu-Silicium's
+# BootShim.S (at pinned 0842714) writes _StackSize = FD_SIZE, not shim_len + FD_SIZE.
+# Mu-Silicium's own build_uefi.py compiles it the same way, so the check can never
+# pass for a stock shim. With false, BootShim omits the ARM64 header and bootimg
+# skips that check. Header v4 does not need it the way old Image-dtb loaders did.
+# Whether the ABL here actually accepts a headerless kernel field is unverified
+# until the first `fastboot boot`.
+requires_kernel_header = false
 
 #
 # UEFI FD Configs
