@@ -7,7 +7,7 @@
 //
 //   1. The UEFI region block is pagani's (Mu-Silicium, OnePlus 13s / SM8750),
 //      relocated by one constant into this board's measured payload window:
-//      0xA7100000 -> 0xC7900000 (delta 0x20800000). The internal layout is upstream's,
+//      0xA7100000 -> 0xC7B01000 (delta 0x20A01000). The internal layout is upstream's,
 //      not derived from this board; it has never run here.
 //   2. The reserved-memory entries are generated from the live device tree dump
 //      (67 reserved-memory nodes, 50 with a fixed reg). Names are the DT node
@@ -30,18 +30,18 @@ EFI_MEMORY_REGION_DESCRIPTOR
 gMemoryDescriptor[] = {
   // Name, Address, Length, HobOption, ResourceAttribute, ArmAttributes, ResourceType, MemoryType
 
-  // UEFI regions: upstream layout, relocated (see header)
-  {"FD_Reserved", 0xC7800000, 0x00100000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
-  {"UEFI_FD", 0xC7900000, 0x00300000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
-  {"UEFI_FD_Reserved", 0xC7C00000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
-  {"Info_Blk", 0xC7E01000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
-  {"MMU_PageTables", 0xC7E02000, 0x00003000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
-  {"Log_Buffer", 0xC7E05000, 0x00008000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
-  {"UEFI_Stack", 0xC7E0D000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
-  {"SEC_Heap", 0xC7E4D000, 0x0008C000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
-  {"Sched_Heap", 0xC7ED9000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
-  {"FV_Region", 0xC82D9000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
-  {"UEFI_RESV", 0xC86D9000, 0x00127000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  // UEFI regions: pagani layout relocated to 0xC7B00000-based (see header)
+  {"FD_Reserved", 0xC7A01000, 0x00100000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"UEFI_FD", 0xC7B01000, 0x00300000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"UEFI_FD_Reserved", 0xC7E01000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"Info_Blk", 0xC8002000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
+  {"MMU_PageTables", 0xC8003000, 0x00003000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"Log_Buffer", 0xC8006000, 0x00008000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
+  {"UEFI_Stack", 0xC800E000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"SEC_Heap", 0xC804E000, 0x0008C000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"Sched_Heap", 0xC80DA000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"FV_Region", 0xC84DA000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"UEFI_RESV", 0xC88DA000, 0x00127000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
 
   // Payload window (measured, hardware-unverified)
 

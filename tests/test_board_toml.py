@@ -392,7 +392,10 @@ def test_image_settings_match_measured_header():
         "and this board's header is v4"
     )
     assert image["pagesize"] == 4096, f"[bootimg.image].pagesize={image['pagesize']!r}"
-
+    assert image["kernel_compression"] == "none", (
+        f"[bootimg.image].kernel_compression={image.get('kernel_compression')!r}; "
+        "bootimg.py defaults to gzip, but stock boot_b's kernel field is an uncompressed ARM64 Image"
+    )
     boot = (ROOT / "evidence" / "boot" / "2026-12-15-boot-header.txt").read_text(
         encoding="utf-8", errors="replace"
     )
@@ -401,6 +404,7 @@ def test_image_settings_match_measured_header():
     )
     assert re.search(r"header_version\s+4\b", boot), "evidence no longer shows header_version 4"
     assert re.search(r"page_size\s+0x1000 = 4096", vendor), "evidence no longer shows page_size 4096"
+    assert "41 52 4d 64" in boot, "evidence no longer shows the ARMd magic at +56 of the stock kernel field"
 
 
 def test_max_image_bytes_matches_boot_partition():

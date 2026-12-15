@@ -56,15 +56,15 @@ which is why that file is part of the overlay rather than of this directory.
 
 ## Not measured / TODO, in one list
 
-- `[uefi_fd] base/size` in `uefi/opd2511.toml` — **chosen**. Size 3 MiB is what
-  comparable platforms use and `unixnu bootimg` checks `--fd` against it. **Base is
-  the weak one**: the kernel field is gzip(BootShim + FD) + DTB loaded at
-  0xC7800000, so the FD sits immediately after the shim and `base` must equal
-  `load_base + BootShim size`. 0xC7900000 is a 1 MiB placeholder for that sum;
-  when the shim is first assembled, re-derive it and move `UEFI_FD` in
-  `MemoryMapLib.c` in the same commit or the firmware will relocate the volume onto
-  a region it is still reading from.
-- `[boot_shim] requires_kernel_header` — whether this ABL checks the ARM64 header.
+- `[uefi_fd] base/size` in `uefi/opd2511.toml` — **chosen** at 0xC7B01000 / 3 MiB
+  (= page_align_up(load_base + 0x300000 + shim)), with `MemoryMapLib.c`'s UEFI block
+  shifted to match (`UEFI_FD = 0xC7B01000`, stack `0xC800E000` in the DSC). It is
+  non-overlapping only while the compiled shim is ≤ 4 KiB; check the shim size that
+  `unixnu bootimg` prints after the next build.
+- `[boot_shim] requires_kernel_header` — **true** (stock boot_b has the ARM64
+  header, docs/uefi-boot-path.md); pair it with `kernel_compression = "none"`.
+  The stock Mu-Silicium `BootShim.S` cannot satisfy `compile_shim`'s header check,
+  so `uefi/BootShim/BootShim.S` is overlaid (size field + cache maintenance).
 - `PcdSystemMemoryBase` — Qualcomm DRAM base, inherited.
 - SoC register regions (UFS, QUPv3, TLMM, GIC) — deliberately absent from the
   memory map rather than copied from SM8750.

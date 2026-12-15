@@ -46,11 +46,11 @@
   gArmTokenSpaceGuid.PcdSystemMemoryBase|0x80000000
 
   #
-  # UEFI Stack - placed inside the measured payload window (board.toml:
-  # 0xC7800000 + 110 MiB) and matching the UEFI_Stack entry in
-  # Library/MemoryMapLib/MemoryMapLib.c. If either moves, both must move.
+  # UEFI Stack - inside the relocated UEFI block (MemoryMapLib.c UEFI_Stack =
+  # 0xC800E000 after the 0x201000 shift that put UEFI_FD at FD_BASE 0xC7B01000).
+  # If the block moves again, both must move together.
   #
-  gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0xC7E0D000
+  gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0xC800E000
   gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize|0x00040000
 
   #

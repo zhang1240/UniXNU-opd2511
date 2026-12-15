@@ -31,3 +31,21 @@ $ adb shell "su -c 'dd if=/dev/block/by-name/boot_a bs=4096 count=1 2>/dev/null 
 #      因此 ABL 在 fastboot boot 时覆盖 ramdisk 字段不会丢东西，payload 放 kernel 字段安全。
 #   3) boot 分区 96 MiB，当前 kernel 字段 39.327 MiB；payload 卷的内嵌上限是
 #      100663296 − 3×4096 = 100651008 B = 95.988 MiB ⇒ size_mib = 95（见 docs/boot-image.md）。
+
+# --- 官方 kernel 字段（boot_b，offset 4096 起） ---
+# 目的：比较“官方 boot.img 的 kernel 字段”与 unixnu 默认输出（gzip），决定 kernel_compression。
+$ adb shell "su -c 'dd if=/dev/block/by-name/boot_b bs=4096 skip=1 count=1 2>/dev/null | od -An -tx1 -N 64'"
+ 4d 5a 40 fa 19 18 82 14 00 00 00 00 00 00 00 00
+ 00 00 81 02 00 00 00 00 0a 00 00 00 00 00 00 00
+ 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+ 00 00 00 00 00 00 00 00 41 52 4d 64 40 00 00 00
+$ adb shell "su -c 'dd if=/dev/block/by-name/boot_b bs=1 skip=4152 count=8 2>/dev/null | od -An -tc'"
+   A   R   M   d   @  \0  \0  \0
+# 解码（ARM64 Image header，小端）：
+#   +0   code0/code1    4d 5a 40 fa 19 18 82 14
+#   +8   text_offset    0
+#   +16  image_size     0x02810000 = 42008576
+#   +24  flags          0x0A（页大小/字节序位）
+#   +56  magic          "ARMd"   <- 不是 gzip（gzip 会是 1f 8b）
+# 结论：官方 kernel 字段是**未压缩的 ARM64 Image**，带 header；
+#       board.toml 的 [bootimg.image] kernel_compression 因此必须是 "none"。

@@ -36,6 +36,11 @@
   `mkbootimg.py` 在 `header_version >= 4` 时会写 `signature_size = 4096`，而本厂镜像实测是 0；
   这不是 bug，而是我们的镜像与官方镜像的不同之处，OPPO ABL 在不在意只能靠第一次
   `fastboot boot` 去试（`bootimg.py` 的校验只看 kernel/ramdisk 字节，不会提醒这件事）。
+- **kernel 字段的压缩**：官方 `boot_b` 的 kernel 字段（offset 4096 起）是**未压缩的 ARM64 Image**
+  （`4d 5a 40 fa` 开头，+56 是 `ARMd`，实测），而 `unixnu` 默认 `kernel_compression = gzip`。
+  两次上机（v1/v2）都是 logo 后黑屏→EDL，分析（`docs/uefi-boot-path.md`）认为
+  ABL 拿到的就是一个 gzip 流、没有它要的 ARM64 头，所以 `board.toml` 里
+  `[bootimg.image] kernel_compression = "none"`。
 - `ramdisk_size = 0`，因为 ramdisk 已经被 Android 拆到 `init_boot`（8 MiB 分区）。
 - 但“payload 放 kernel 字段”这句话**说错了一半**，得拆开讲（已在上游源码上核过，见 §7）：
   `unixnu` 的 kernel 字段装的是 `gzip(BootShim + UEFI FD) + DTB`，而 **payload 是 ramdisk**。

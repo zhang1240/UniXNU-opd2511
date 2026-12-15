@@ -114,6 +114,10 @@ load_base = "0xC7800000"
 # 不写这两行，`unixnu bootimg` 会开心地产出一个 v0 镜像，真机直接拒。
 header_version = 4
 pagesize = 4096
+# 默认是 gzip，但两次上机（v1/v2）都在 logo 后黑屏→EDL：官方 boot_b 的 kernel 字段是
+# **未压缩的 ARM64 Image**（offset 4096 起 4d 5a 40 fa，+56 是 "ARMd"，实测）。
+# 改成 "none" 才能让 BootShim+FD 以 ARM64 头存在；gzip 流 ABL 不会解。
+kernel_compression = "none"
 
 [firmware]
 config = "opd2511"
