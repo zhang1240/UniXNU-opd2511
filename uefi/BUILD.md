@@ -121,7 +121,23 @@ and this environment has no push access (nothing in this session was pushed).
 When `opd2511Pkg` lands, the same dispatch produces the FD with no further edits
 here — that is the point of writing it now, before the package exists.
 
-## 6. If the runner also fails
+## 6. Where this stands (measured, 2026-12-15)
+
+- Run `49510049278` at device-repo `357420a` — **`build-firmware` succeeded**: EDK II built
+  `opd2511Pkg`, the FD was located and uploaded as artifact
+  `SILICIUM_UEFI-opd2511-0842714…`. `SILICIUM_UEFI.fd` is exactly 3,145,728 bytes
+  (`0x300000`, matching `uefi_fd.size`), sha256 `be49ea8080b8c417049ed0bd00989e986969d0e3ab9782bfd654079d1ec804d1`.
+  That is a build result, not a boot: nothing has run on the board.
+- The same workflow now also packs `boot.img` (DTB fetched from release asset
+  `dtb-base-v1`, sha256 checked, then `unixnu bootimg --fd … --dtb … --ramdisk none`
+  and a size/sha256 sanity check) and uploads it as `boot-opd2511-<mu sha>`. **Those
+  four steps have not run yet** — written after the FD build, awaiting the next dispatch.
+- The earlier error `schema_version = 2 requires [board] soc_source and os_profile` is
+  why `board.toml` went back to schema 1: schema 2 needs a shared SoC repo that does
+  not exist publicly yet. macOS remains the target OS (`macos-27.3-26C5035r`), chosen
+  at payload time.
+
+## 7. If the runner also fails
 
 The two most likely causes, in order:
 

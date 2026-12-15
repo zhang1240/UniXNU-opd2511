@@ -190,3 +190,63 @@ jobs:
           path: ${{ steps.fd.outputs.path }}
           if-no-files-found: error
           retention-days: 30
+
+      # --- boot.img: RAM-boot image -------------------------------------------------
+      # Kernel field = gzip(BootShim + FD) + DTB, header v4, payload rides the ramdisk
+      # (unused for the first boot: --ramdisk none). All flags below were checked
+      # against UniXNU's cli.py:197-208 / bootimg.py:84 at 46e7331.
+
+      - name: Fetch the base DTB (release asset) and verify its SHA-256
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -eu
+          DTB_URL="https://github.com/zhang1240/UniXNU-opd2511/releases/download/dtb-base-v1/opd2511-base.dtb"
+          DTB_SHA="bd39a9f90c76bd95c4f5a7c8e59ab8084cc01af13ba24c5a93a3cad2801eb098"
+          curl -fsSL -o board.dtb "$DTB_URL"
+          got=$(sha256sum board.dtb | awk '{print $1}')
+          echo "dtb sha256: $got"
+          if [ "$got" != "$DTB_SHA" ]; then
+            echo "::error::DTB sha256 mismatch: expected $DTB_SHA, got $got"
+            exit 1
+          fi
+          ls -l board.dtb
+
+      - name: Pack boot.img (unixnu bootimg)
+        working-directory: ${{ github.workspace }}/UniXNU
+        env:
+          FD_REL: ${{ steps.fd.outputs.path }}
+        run: |
+          set -eu
+          # steps.fd.outputs.path is relative to the workspace root (e.g. ./UniXNU/Build/...).
+          FD_ABS="${GITHUB_WORKSPACE}/${FD_REL#./}"
+          test -f "$FD_ABS"
+          ./unixnu bootimg \
+            --fd "$FD_ABS" \
+            --dtb "${GITHUB_WORKSPACE}/board.dtb" \
+            --ramdisk none \
+            -D ../UniXNU-opd2511 \
+            -o "${GITHUB_WORKSPACE}/boot.img"
+
+      - name: Sanity-check boot.img
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -eu
+          test -f boot.img || { echo "::error::boot.img was not produced"; exit 1; }
+          size=$(stat -c %s boot.img)
+          echo "boot.img size: $size bytes"
+          if [ "$size" -gt 100663296 ]; then
+            echo "::error::boot.img ($size) exceeds the 96 MiB boot partition (100663296)"
+            exit 1
+          fi
+          sha256sum boot.img
+          echo "first 16 bytes:"
+          head -c 16 boot.img | od -An -tx1
+          file boot.img || true
+
+      - name: Upload boot.img
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-opd2511-${{ steps.fd.outputs.mu_silicium }}
+          path: ${{ github.workspace }}/boot.img
+          if-no-files-found: error
+          retention-days: 30
