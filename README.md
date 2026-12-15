@@ -4,6 +4,9 @@
 
 本仓库目前只包含**板级数据、迁移清单和可离线运行的测试**，不含任何"已在真机跑通"的声明。
 
+目标 OS：**macOS**（用户选定；上游 profile 名 `macos-27.3-26C5035r`）。当前 `board.toml` 是
+`schema_version = 1`，不带 `os_profile` 键——profile 在 payload 阶段选定，原因见 `docs/boot-image.md` §7。
+
 值的溯源规则（`tests/test_provenance.py` 会强制）：
 
 - 实测值 → 写进 `docs/device.md` 的「已实测」表，每行带产生它的命令，命令必须能在 `evidence/` 里找到；

@@ -6,10 +6,14 @@
 #   3) 显式的待测标记（当前 0 处）
 # tests/test_board_toml.py 会校验窗口落在实测 System RAM 内；测试通过不代表数据完整。
 
-# 文档级 schema 版本：上游 `unixnu` 用它判断要不要跑 `[kernel] config_fragments`
-# 和 patches.plan（cli.py:126,275,291,336 都是 `== 2` 才执行），缺键会被当成 schema 1。
-# 我们把上游记录写成 format = 2，所以这里必须是 2，否则补丁规划会静默地什么都不做。
-schema_version = 2
+# 文档级 schema 版本。显式写 1，不写 2：schema 2 会在 `unixnu defconfig` 第一步就要
+# `[board] soc_source` + `os_profile`（profiles.py:41-45，原话
+# "schema_version = 2 requires [board] soc_source and os_profile"），而 soc_source 要指向
+# 一个 SM8850 的 SoC 仓（feeds.toml 的 kind="soc"），那个仓目前不存在（API 404）。
+# schema 2 独有的两个能力（`[kernel] config_fragments`、`patches.plan`）本仓都没用到，
+# 内核配置仍由 `configs/opd2511_defconfig` 提供（cli.py:116-139），所以 RAM-boot 阶段用 1。
+# 注意：上游记录 `devices.toml` 里的 `format = 2` 是记录格式，不是这个键。
+schema_version = 1
 
 [board]
 name = "opd2511"

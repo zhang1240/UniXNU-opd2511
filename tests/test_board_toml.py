@@ -168,26 +168,18 @@ def origin_slug() -> str | None:
     return match.group(1).rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
 
 
-def test_schema_version_is_two():
-    """cli.py 只在 schema_version == 2 时才跑 config_fragments / patches.plan；缺键会静默降级。"""
+def test_schema_version_is_one_with_reason():
+    """显式 schema 1：schema 2 需要 soc_source/os_profile 与一个不存在的 SM8850 SoC 仓。"""
     data = load()
-    assert data.get("schema_version") == 2, (
-        f"top-level schema_version must be 2 (got {data.get('schema_version')!r}); without it the "
-        "upstream tool treats the board as schema 1 and silently skips patch planning"
+    assert data.get("schema_version") == 1, (
+        f"board.toml schema_version must be 1 for the RAM-boot phase (got {data.get('schema_version')!r}): "
+        "schema 2 makes `unixnu defconfig` fail before building (profiles.py:41-45 requires "
+        "[board] soc_source + os_profile) and the SM8850 SoC repo soc_source would point at does not exist"
     )
-    # 上游记录里的 format 与它必须一致；pr/ 不在时只跑前半句。
-    record = ROOT / "pr" / "devices-entry.toml"
-    if record.is_file():
-        with record.open("rb") as fh:
-            entry = tomllib.load(fh)
-        devices = entry.get("device")
-        if isinstance(devices, dict):
-            devices = [devices]
-        fmt = (devices or [{}])[0].get("format")
-        assert fmt == data["schema_version"], (
-            f"pr/devices-entry.toml says format={fmt!r} but board.toml schema_version="
-            f"{data['schema_version']!r}"
-        )
+    doc = (ROOT / "docs" / "boot-image.md").read_text(encoding="utf-8")
+    assert "schema_version = 2 requires" in doc, (
+        "docs/boot-image.md must quote the schema-2 error that forced the choice of schema 1"
+    )
 
 
 def test_board_name_matches_kit():

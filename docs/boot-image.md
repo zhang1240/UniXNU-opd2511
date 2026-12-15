@@ -258,3 +258,28 @@ pagesize = 4096
 
 时间线上也不冲突：**首批 RAM 启动根本不建 payload/ADT**（`--ramdisk none`，见上表），
 所以这个下限现在是“写在仓库里、但还没人消费”的状态。
+
+### schema 版本：显式 1，以及目标 OS 的位置
+
+`board.toml` 顶层写的是 `schema_version = 1`，不是 2。原因来自第一次 runner 构建
+（run 49508314773，`f2fe429`）：`unixnu defconfig` 在 schema 2 下第一步就停住——
+
+```
+unixnu: schema_version = 2 requires [board] soc_source and os_profile
+```
+
+对应源码 `profiles.py:41-45`（我核过原文）：schema 2 要求 `[board] soc_source` 和 `os_profile`，
+而 `soc_source` 要经 `feeds.toml` 的 `kind = "soc"` 指向一个 **SM8850 的 SoC 仓库**，
+那个仓库目前不存在（API 404）。schema 2 独有的两个能力（`[kernel] config_fragments`、
+`patches.plan`）本仓库都没用到，内核配置由 `configs/opd2511_defconfig` 提供
+（`cli.py:116-139`，schema 1 也照读），所以这批 RAM 启动先用 schema 1。
+
+**目标 OS 是 macOS**：用户定的，不是我们猜的。候选 profile 名在上游
+`profiles/os/` 里确认存在的是 `macos-27.3-26C5035r`（`ipados-17.7.11-21H461` 也还在）。
+但 schema 1 的板子**没有 `os_profile` 这个键**，所以它现在不写进 `board.toml`：
+profile 在 payload 阶段选定（`unixnu` 的 profiles 只在 schema 2 / payload 流程里被读）。
+等 schema 2 可用（SM8850 SoC 仓发布）时，这里要补 `[board] soc_source` 与
+`os_profile = "macos-27.3-26C5035r"`；在那之前不把 profile 塞进一个读不了它的 schema。
+
+注意区分：上游记录 `devices.toml` 里的 `format = 2` 是**记录格式**，不是 `board.toml` 的
+`schema_version`；两者可以不同，`tests/test_board_toml.py` 也不再拿它们互相比。
