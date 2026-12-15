@@ -54,6 +54,24 @@ _CleanLoop:
   ic    iallu
   dsb   sy
   isb
+  /* Progress signal (visible half): paint the first 1 MiB of the reserved
+     splash_region white. Address/size from the live DT
+     (reserved-memory/splash_region reg = 0xFC800000, 0x2B00000). If the
+     bootloader still scans out that buffer after handing over, a failed boot
+     shows WHITE after the logo instead of black, proving BootShim reached
+     this line (post-copy, post-cache-clean). If the screen is unchanged, the
+     panel is not scanning out splash_region any more (or BootShim never ran),
+     which is not proof by itself — see docs/uefi-boot-path.md §8. */
+  ldr   x7, =0xFC800000
+  movz  x8, #0xFFFF
+  movk  x8, #0xFFFF, lsl #16
+  movk  x8, #0xFFFF, lsl #32
+  movk  x8, #0xFFFF, lsl #48
+  add   x9, x7, #0x100000
+_SplashLoop:
+  str   x8, [x7], #8
+  cmp   x7, x9
+  b.lo  _SplashLoop
   br    x5
 
 _Dead:

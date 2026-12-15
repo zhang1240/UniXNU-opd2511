@@ -234,3 +234,40 @@ Source refs read 2026-12-15 (api.github.com): `ky554640/UniXNU-lafa` @ main (pus
    signature_size or EDL — it is past the UEFI stage and not a source of boot-chain
    lessons. Its pinning of expected FD/shim sha256 is a practice we could adopt in
    CI once the build is stable.
+
+## 8. 进度信号设计（“boot 到哪一步了”）
+
+Goal: after a failed boot, tell BootShim → SEC → PEI → DXE → BDS → UniXNU apart.
+
+Options weighed:
+
+| Option | Idea | Cost / risk | Verdict |
+| --- | --- | --- | --- |
+| A. 内存标记后回读 | write magic per stage into a region surviving the reset (ramoops/pstore, smem, reserved) and read it back from Android | needs a readable channel after fallback. DT `ramoops-region` has **no fixed `reg`** (dynamic alloc), `/dev/mem` absent; depends on adt-input's channel probe. Zero flashing if it exists | best if a channel exists — not confirmed yet |
+| B. 涂 splash_region | BootShim paints reserved `splash_region` (DT: 0xFC800000, 0x2B00000 = 43 MiB); if the panel still scans out that buffer, screen changes | one flash; visible only if panel keeps scanning out; no readback needed | **implemented now (BootShim stage only)** |
+| C. 行为编码 distintas builds | per build, `b .` infinite loop at a chosen stage: stays black forever (no fallback) = reached that stage; falls back to Android = did not | one flash per binary answer; destructive only in time | fallback if B shows nothing |
+| D. UniXNU BootProgress/Stage7Probe | existing UniXNU drivers render S1–S6 on GOP | needs display (GOP) — we have no display DXE, so unusable on this board now | later, after display |
+
+What was implemented (B for BootShim): `uefi/BootShim/BootShim.S`, after copy +
+cache clean and before `br x5`, writes 0xFFFFFFFFFFFFFFFF across the first 1 MiB
+of 0xFC800000 (white). Interpretation of the next hardware round:
+
+- **logo → white → (black/reboot/whatever)**: BootShim executed past the copy and
+  jumped; the "no GOP" black is downstream (FD/SEC). If it still ends in EDL after
+  white, the FD crashed, not the shim.
+- **logo → black as before (no white)**: either the panel stops scanning out
+  `splash_region` once ABL jumps (B is blind), or BootShim never executed this
+  line. B cannot distinguish those two; that is why A/C remain.
+- The write is to a reserved, no-map-in-Android region, 1 MiB of 43 MiB, and only
+  runs when this boot.img is executed; stock boot is unaffected.
+
+Next signal points once B works (or if it is blind): SEC entry (first instructions
+of FD, via an overlay patch to `Silicon/Silicium/SiliciumPkg/Sec/Sec.c` DEBUG
+write to the same splash buffer), PEI, DXE, BDS. Each is a small addition to the
+overlay set; none is written yet. For option A, `adt-input`'s probe result decides
+whether pstore/smem readback is possible at all.
+
+Evidence caveat: splash format/pixel packing is unverified (we fill with all-ones,
+which is white in ARGB/RGB565/RGB888 alike); whether the bootloader leaves
+`splash_region` mapped to the panel after handoff is unverified — that is exactly
+what the round tests.
