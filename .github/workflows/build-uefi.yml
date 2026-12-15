@@ -221,6 +221,7 @@ jobs:
           FD_ABS="${GITHUB_WORKSPACE}/${FD_REL#./}"
           test -f "$FD_ABS"
           ./unixnu bootimg \
+            --uefi ../Mu-Silicium \
             --fd "$FD_ABS" \
             --dtb "${GITHUB_WORKSPACE}/board.dtb" \
             --ramdisk none \
