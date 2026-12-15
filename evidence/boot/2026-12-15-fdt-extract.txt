@@ -1,0 +1,47 @@
+# vendor_boot 里 14 个 FDT 的拆分与识别（2026-12-15 17:16–17:24 Asia/Shanghai）
+# 只读：dd 读 vendor_boot_b，没有写任何分区；.dtb 二进制只落在 .cache/（gitignored），
+# 本文件只有偏移、大小、sha256 和解析出的根属性。
+
+$ adb shell "su -c 'blockdev --getsize64 /dev/block/by-name/vendor_boot_b'"
+100663296
+
+# 1) 取 DTB 区（4096 + ceil(18804213/4096)*4096 = 18808832 起，1860 页 = 7618560 B）
+$ adb exec-out "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=4096 skip=4592 count=1860 2>/dev/null'" > .cache/fdt-region.bin
+# 区域 sha256 = 692b62272643eb6a2f537df4da3b40e38fbd597198f7bcb83684b65751a85bf8
+# 区域大小   = 7618560 B（其中 FDT 合计 7617736 B，尾部 824 B 填充）
+
+# 2) 按 FDT 头里的 totalsize 逐个切开，并对每块算 sha256
+#    （脚本只在本地运行：读 region，magic 校验 d00dfeed，total=be32(+4)，切 [off, off+total)）
+
+# 3) 清单（offset / size 相对 DTB 区起点；sha256 是整块 FDT）
+| # | offset | size | sha256 | model | compatible | qcom,msm-id | qcom,board-id |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 00 | 0 | 476566 | 329b359ddcca57a32be1dab10e82473e085013588ab1a40d68da48bc249bcdfb | Qualcomm Technologies, Inc. Alor Interposer | qcom,alor | 0x2c0/0x10000 | 0x0/0x0 |
+| 01 | 476566 | 467205 | f98f7224c606a51361cda01c3e5513b228fa9d68ec15c2ef77ac398076727243 | Qualcomm Technologies, Inc. Alor Interposer | qcom,alor | 0x10002c0/0x10000 | 0x0/0x0 |
+| 02 | 943771 | 548384 | b3b65179e9a5ce63cfa756cdc06f68d3efdf0d4a79ab48037f5afc4c23842da2 | Qualcomm Technologies, Inc. Alor Interposer v2 SoC | qcom,alor | 0x2c0/0x20000 | 0x0/0x0 |
+| 03 | 1492155 | 531030 | 4a3f8eb858304f7ce19e6199ebd32d4cdb5ab8f7eb29bbcf603c075a2496c0e8 | Qualcomm Technologies, Inc. Alor Interposer v2 SoC | qcom,alor | 0x10002c0/0x20000 | 0x0/0x0 |
+| 04 | 2023185 | 534924 | 93dbc05b18a7be622e5889860e8ce5ec554bd56b197afce4246e8436625d41a0 | Qualcomm Technologies, Inc. Alor SoC | qcom,alor | 0x2ad/0x10000 | 0x0/0x0 |
+| 05 | 2558109 | 530211 | 5ee7ab4831238b98ce883fb83e7bf396990ca935fe36078eb8e0910abae081d2 | Qualcomm Technologies, Inc. AlorP SoC | qcom,alorp | 0x2d7/0x10000 | 0x0/0x0 |
+| 06 | 3088320 | 580463 | f94c2d256e04b7ebddb2104383ba8ba621cfc118b7452ede052491e6136cb806 | Qualcomm Technologies, Inc. Canoe Alt. Thermal Profile v2 SoC | qcom,canoe | 0x1000294/0x20000 | 0x0/0x0 |
+| 07 | 3668783 | 574948 | 21b033c088b1eb76340d26bffff62b1aa9abb37724c129dac4ac0273b26a349c | Qualcomm Technologies, Inc. Canoe Alt. Thermal Profile SoC | qcom,canoe | 0x1000294/0x10000 | 0x0/0x0 |
+| 08 | 4243731 | 580413 | 0af5f7ed1f0f66076274521d40e333065dc1f14ef4d3b2bb107f5b6aeb6269d1 | Qualcomm Technologies, Inc. Canoe v2 SoC | qcom,canoe | 0x294/0x20000 | 0x0/0x0 |
+| 09 | 4824144 | 574928 | 3dade441cf1527efff8fb903bf9b843ea07ad4243bef56e2f19c60f0773dc389 | Qualcomm Technologies, Inc. Canoe SoC | qcom,canoe | 0x294/0x10000 | 0x0/0x0 |
+| 10 | 5399072 | 536369 | ce93961bbb9d3fce4d91cf1720c14fb79c58ebcf66e1ebe748a5167d3f153189 | Qualcomm Technologies, Inc. CanoeP Alt. Thermal Profile v2 SoC | qcom,canoep | 0x1010295/0x20000 | 0x0/0x0 |
+| 11 | 5935441 | 536622 | 7ad6dc3ca70a99cbed93511b2ac73e7d9133bc8bc841a55fcbcdf27a502b7e9d | Qualcomm Technologies, Inc. CanoeP Alt. Thermal Profile SoC | qcom,canoep | 0x1010295/0x10000 | 0x0/0x0 |
+| 12 | 6472063 | 575579 | bd39a9f90c76bd95c4f5a7c8e59ab8084cc01af13ba24c5a93a3cad2801eb098 | Qualcomm Technologies, Inc. CanoeP v2 SoC | qcom,canoep | 0x295/0x20000 | 0x0/0x0 |
+| 13 | 7047642 | 570094 | a7f1d922106bce8e62df637fd4187ceea8f0d562b81f1d7cf3462b074599c179 | Qualcomm Technologies, Inc. CanoeP SoC | qcom,canoep | 0x295/0x10000 | 0x0/0x0 |
+
+# 4) 哪个是本机的？
+# 本机 soc_id=661=0x295，/sys/devices/soc0/revision=2.0，machine=CANOEP。
+# 14 个里属 0x295 家族的是 #10–#13；其中 rev=0x20000（v2）的是 #12，rev=0x10000（v1）的是 #13。
+# 2.0 修正 => (0x295, 0x20000) => **#12 CanoeP v2 SoC**。
+#
+# 但要注意两条限制，否则会选错：
+#   a) 14 个 FDT 的 qcom,board-id 全是 (0x0,0x0)，而本机运行中的 DT 是 (0x8,0x0)。
+#      也就是说 board-id 不是基础 DTB 带来的，是 dtbo 里的 overlay 打上去的 —— 不能拿
+#      board-id 去挑基础 DTB，只有 msm-id(+rev) 能挑。
+#   b) 运行中的 /proc/device-tree 是「基础 DTB + 10 个 dtbo overlay」合并后的结果：
+#      它的 compatible 有 5 项、msm-id 有 8 对、board-id 是 0x8，而 #12 这三项分别是
+#      1 项 / 1 对 / (0x0,0x0)。所以 #12 不等于运行时的树，只是它的底座。
+#   c) 残留不确定性：rev 编码 0x20000 <-> "2.0" 是 Qualcomm 的惯例，不是我在这台机器上
+#      验证过的映射；唯一能一锤定音的是 RAM 启动后打印 DT model，而这一步还没做。

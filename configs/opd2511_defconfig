@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+# opd2511（OPPO Pad 5 Pro / OP6546L1 / canoe / SM8850P）—— 最小 bring-up defconfig。
+#
+# 规则：每个 =y 都能在本仓库里指出来源；没验证过的东西不打开，需要时再一行一行加。
+#   CONFIG_XNU_BUILD_ARCHIVES / SOURCE_CORECRYPTO14 / SOURCE_PTHREAD / ARM_DT_PLATFORM
+#       ← board.toml [kernel] archives 的四条构建脚本
+#   CONFIG_XNU_ARMCPU
+#       ← docs/device.md 的 SoC 行 + scripts/make-opd2511-adt.py 输出的 8 核列表
+#   CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+#       ← corecrypto 由 archives 现场构建（同 ky554640/UniXNU-lafa 的 lafa_defconfig）
+#
+# 注意：本文件里任何一行末尾都不能写注释 —— unixnu 的 parse_config 用
+# CONFIG_(\w+)=(.*) 整行匹配，行尾注释会被当成值（config.py:86 起）。
+
+CONFIG_XNU_BUILD_ARCHIVES=y
+CONFIG_XNU_SOURCE_CORECRYPTO14=y
+CONFIG_XNU_SOURCE_PTHREAD=y
+CONFIG_XNU_ARM_DT_PLATFORM=y
+CONFIG_XNU_ARMCPU=y
+CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+
+# 真机，不是 QEMU 的 virt 平台（lafa / pma120 两个参考实现同样关掉）
+# CONFIG_XNU_ARMVIRT_PLATFORM is not set
+# 本机没有 UFS 驱动，存储走 UEFI 的 Block I/O；lafa 开了 NATIVE_UFS=y，我们没有那份工作
+# CONFIG_XNU_NATIVE_UFS is not set
+# 没有 AES 加速驱动，用软件 AES
+# CONFIG_XNU_NATIVE_AES is not set
+# 没有 GPU 驱动，第一次 RAM 启动只到 UEFI 菜单
+# CONFIG_XNU_NATIVE_ADRENO is not set
+
+# 有证据再加（lafa 在 SM8850 上开了这几项，本机还没跑过任何东西，所以先不写进配置）：
+#   CONFIG_XNU_NATIVE_ARCH_TIMER
+#   CONFIG_XNU_DT_PANIC_REGION
+#   CONFIG_XNU_BOOT_PROGRESS
+#   CONFIG_XNU_EARLY_BOOT_PROGRESS

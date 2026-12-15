@@ -55,12 +55,16 @@ cd UniXNU && python unixnu --prepare
 python unixnu defconfig opd2511_defconfig
 ```
 
-打包 `boot.img` 时有一条本机特有的硬约束（见 `docs/boot-image.md`）：
+打包 `boot.img` 时有两条本机特有的硬约束（见 `docs/boot-image.md` §2、§7）：
 
-- 本机 boot 头是 **v4**（`header_version=4`，`header_size=1584`）且 `ramdisk_size = 0`；
-- OPPO ABL 在 `fastboot boot` 时会覆盖 ramdisk 字段；
-- 所以 payload 必须**内嵌进 kernel 字段**（对应 `board.toml` 的 `bootimg.embed_payload = true`），
-  boot 分区 96 MiB 因此把 payload 卷上限压到 95 MiB（`payload.size_mib = 95`）。
+- 本机 boot 头是 **v4**（`header_version=4`，`header_size=1584`）；而工具默认 `header_version = 0`，
+  所以 `board.toml` 必须带 `[bootimg.image] header_version = 4`（已经写了），否则产出的镜像真机拒；
+- 上游 `unixnu` 的 kernel 字段 = `gzip(BootShim + UEFI FD) + DTB`，**payload 是 ramdisk**（不是 kernel 字段）；
+  而 OPPO ABL 在 `fastboot boot` 时会覆盖 ramdisk 字段——所以首批 RAM 启动用 **`--ramdisk none`**：
+  UEFI 菜单在 FD 里，不带 payload 也能起来，这正是我们下一步要证的东西。
+
+`board.toml` 里的 `embed_payload` / `load_base` 工具不读（已在 `bootimg.py` 源码上核过），它们只是板级记录。
+boot 分区 96 MiB 仍是硬上限：`[bootimg] max_image_bytes = 100663296`，超了工具自己会拦。
 
 `unixnu bootimg` 在这个仓库里**没有被运行过**，其参数名也没有在本机核对过，
 所以这里不写一条看起来能跑的命令；打包参数以 `board.toml` + `docs/boot-image.md` 的约束为准。

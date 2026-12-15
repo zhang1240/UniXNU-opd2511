@@ -61,34 +61,33 @@ jobs:
           ref: ${{ env.MU_SILICIUM_SHA }}
           path: Mu-Silicium
 
-      - name: Is opd2511Pkg in this tree?
+      - name: Is the port package in this repo?
         id: check
         run: |
           set -eu
-          dsc="Mu-Silicium/Platforms/Oppo/opd2511Pkg/opd2511.dsc"
+          # The package is authored HERE (uefi/opd2511Pkg) and overlaid into the
+          # Mu-Silicium checkout before the build, because Mu-Silicium upstream must
+          # not be modified and has no Platforms/Oppo at the pinned commit.
+          dsc="uefi/opd2511Pkg/opd2511.dsc"
           sha=$(cd Mu-Silicium && git rev-parse HEAD)
           if [ -f "$dsc" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
-            echo "found $dsc at $sha"
+            echo "found $dsc (overlay source)"
             {
               echo "### opd2511Pkg: present"
               echo
-              echo "Building \`$dsc\` from Mu-Silicium @ \`$sha\`."
+              echo "Overlaying \`$dsc\` onto Mu-Silicium @ \`$sha\` and building."
+              echo "Upstream has \`Platforms/Oppo\`: $(if [ -d Mu-Silicium/Platforms/Oppo ]; then echo yes; else echo 'no - the overlay creates it'; fi)"
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Platforms/Oppo/opd2511Pkg/opd2511.dsc is not in Mu-Silicium @ $sha — nothing to build yet. See uefi/README.md section 5."
-            # A skipped job looks green at a glance. Say it in the run summary, in
-            # words, so nobody reads this run as a passing build.
+            echo "::warning::$dsc is missing from this repo - nothing to build. See uefi/README.md section 5."
             {
-              echo "### opd2511Pkg: NOT PRESENT — no firmware was built"
+              echo "### opd2511Pkg: NOT PRESENT - no firmware was built"
               echo
-              echo "Mu-Silicium @ \`$sha\` has no"
-              echo "\`Platforms/Oppo/opd2511Pkg/opd2511.dsc\`, so the build job was skipped."
+              echo "\`$dsc\` is not in this repository, so the build job was skipped."
               echo
               echo "**This run proves nothing about the firmware; it is a negative result.**"
-              echo
-              echo "Vendors present at that commit: $(ls -1 Mu-Silicium/Platforms | tr '\n' ' ')"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -121,6 +120,19 @@ jobs:
           ref: ${{ env.MU_SILICIUM_SHA }}
           path: Mu-Silicium
           submodules: recursive
+
+      - name: Overlay the port package into Mu-Silicium
+        run: |
+          set -eu
+          # Upstream is read-only for us: the package and its Resources/Configs entry
+          # are copied into the checkout instead of being committed to Mu-Silicium.
+          mkdir -p Mu-Silicium/Platforms/Oppo
+          cp -a uefi/opd2511Pkg Mu-Silicium/Platforms/Oppo/opd2511Pkg
+          cp -a uefi/opd2511.toml Mu-Silicium/Resources/Configs/opd2511.toml
+          test -f Mu-Silicium/Platforms/Oppo/opd2511Pkg/opd2511.dsc
+          test -f Mu-Silicium/Resources/Configs/opd2511.toml
+          echo "overlaid:"
+          find Mu-Silicium/Platforms/Oppo -type f | sort
 
       - name: Install EDK II prerequisites
         run: |

@@ -77,16 +77,31 @@ kernel_args = ["-v", "serial=0", "debug=0x14e", "cpus=1"]
 [payload.adt]
 tool = "scripts/make-opd2511-adt.py"
 # 实测窗口，硬件未验证：与 dram_size 同窗口（0xC7800000..0xCE5FFFFF）。
+# 警告：上游 devicetree.py@46e7331:319-322 要求 owned_memory_size 在 256 MiB..16 GiB、
+# 2 MiB 步进，110 MiB 会被它直接报错拒绝（"Owned memory must be 256 MiB to 16 GiB…"）。
+# 这里保持实测值，不为了过校验而把窗口写大；冲突与三个选项写在 docs/boot-image.md §7。
 owned_memory_size = "0x6E00000"
 cpu_regs = "0"
 
 [bootimg]
+# 注意：`unixnu` 的 bootimg **不**读 embed_payload / load_base。已在上游
+# scripts/unixnu/bootimg.py @46e733132a52b16fb92f12802cfbe244814e6f2b 上核对：
+#   - kernel 字段 = gzip(BootShim + UEFI FD) + DTB（bootimg.py:74 起、build()）；
+#   - payload 是 **ramdisk**，不是 kernel 字段；
+#   - `[bootimg.image]` 覆盖 DEFAULTS（bootimg.py:69），`max_image_bytes` 在 [bootimg]（:140）。
+# 这两个键仍然保留，因为它们是板级事实（ABL 会覆盖 ramdisk 字段 → payload 走不了 ramdisk），
+# 但它们不是工具输入；首批 RAM 启动用 `--ramdisk none`。见 docs/boot-image.md §7。
 embed_payload = true
-# OnePlus/OPPO ABL 会在 fastboot boot 时覆盖 ramdisk 字段，所以 payload 必须内嵌到 kernel 字段。
-# load_base 取自 /proc/iomem 的 "c7800000-c988ffff : Kernel code"（内核实际落点，实测）；
-# 窗口 110 MiB、分区 96 MiB，payload 卷是两者中较小的那个约束（95 MiB）；
-# 要内嵌进 kernel 字段，所以分母是分区 —— 算术见 docs/boot-image.md 第 2 节。
+# = boot 分区实测大小（100663296 B），让工具自己拦住超限镜像，而不是只靠文档。
+max_image_bytes = 100663296
+# load_base 取自 /proc/iomem 的 "c7800000-c988ffff : Kernel code"（内核实际落点，实测）。
 load_base = "0xC7800000"
+
+[bootimg.image]
+# 工具默认 header_version = 0（bootimg.py:21），而本机 ABL 只接受 v4（header_size 1584，实测）。
+# 不写这两行，`unixnu bootimg` 会开心地产出一个 v0 镜像，真机直接拒。
+header_version = 4
+pagesize = 4096
 
 [firmware]
 config = "opd2511"

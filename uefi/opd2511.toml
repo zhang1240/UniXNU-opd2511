@@ -1,0 +1,47 @@
+##
+# Boot-shim / UEFI FD / boot-image configuration for opd2511.
+#
+# This file does NOT live in the package directory upstream: build_uefi.py looks
+# for it at Resources/Configs/<device>.toml. The workflow copies it there
+# (uefi/opd2511.toml -> Mu-Silicium/Resources/Configs/opd2511.toml) together with
+# uefi/opd2511Pkg -> Mu-Silicium/Platforms/Oppo/opd2511Pkg.
+#
+# Field meanings: Mu-Silicium's docs and Resources/Configs/pagani.toml.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+#
+# Boot Shim Configs
+#
+[boot_shim]
+# TODO(measure): whether this unit's ABL checks the ARM64 image header at the start
+# of the kernel field. Every Qualcomm platform here sets true; this board's boot
+# header is v4 with ramdisk_size 0 (docs/boot-image.md), which does not settle it.
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+#
+[uefi_fd]
+# CHOSEN, NOT MEASURED. The FD has to sit inside the one measured free window
+# (0xC7800000 + 110 MiB, board.toml). 0xC7900000 leaves the first MiB for BootShim
+# and is 1 MiB-aligned; 0x300000 (3 MiB) is the size every comparable platform uses.
+# BootShim is assembled with these two numbers (-DFD_BASE/-DFD_SIZE), so they must
+# match what MemoryMapLib reserves: UEFI_FD is 0xC7900000, 0x00300000.
+base = 0xC7900000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+#
+# Android Boot Image Configs
+#
+[boot_image]
+# MEASURED: this unit's boot_b is header v4 (docs/boot-image.md).
+header_version = 4

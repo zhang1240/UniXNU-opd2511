@@ -8,6 +8,11 @@ file is the map, that file is the measurements.
 Status: **nothing has been built.** No `opd2511Pkg` exists, in this repo or
 upstream. Read every value below as "must be", not "is".
 
+Target OS: **macOS** (`macos-27.3-26C5035r`, the only macOS profile in upstream's
+`profiles/os/` as of 2026-12-15). The UEFI package itself is OS-agnostic — it
+supplies GOP, block I/O and the device tree; which kernel loads afterwards is a
+payload decision, not a firmware one.
+
 ## 1. Where the firmware sits in the boot chain
 
 Per upstream `docs/concepts/boot-chain.md`, the chain has four handoffs:

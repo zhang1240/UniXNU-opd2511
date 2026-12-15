@@ -34,13 +34,16 @@
 - 本板是 **header v4 / 1584 字节头**，不是 v3。打包脚本必须按 v4 写（`header_version=4`，
   且 `header_size=1584`），否则 bootloader 直接拒绝。
 - `ramdisk_size = 0`，因为 ramdisk 已经被 Android 拆到 `init_boot`（8 MiB 分区）。
-  这也是为什么 ABL 覆盖 ramdisk 字段对本机**不会丢东西**：那个字段本来就是空的。
-- 因此 payload **放在 kernel 字段是安全的**（与 `board.toml` 的 `embed_payload = true` 一致）。
-  反过来，如果按 v3 或按 ramdisk 放，OPPO ABL 会把它盖掉。
+- 但“payload 放 kernel 字段”这句话**说错了一半**，得拆开讲（已在上游源码上核过，见 §7）：
+  `unixnu` 的 kernel 字段装的是 `gzip(BootShim + UEFI FD) + DTB`，而 **payload 是 ramdisk**。
+  `board.toml` 的 `embed_payload` / `load_base` 工具根本不读——它们只是本仓库的板级记录。
+  所以首个 RAM 启动的正确姿势是 `--ramdisk none`：UEFI 菜单在 FD 里，不需要 payload；
+  而 payload 走 ramdisk 这条路在本机**确实走不通**（ABL 会覆盖 ramdisk 字段）。
 
-### payload 卷的上限由分区卡住，不是由内存卡住
+### payload 卷的上限：先把分区扣完，再扣掉 kernel 字段
 
-boot 分区 96 MiB，卷要内嵌到 kernel 字段，所以分母是分区而不是内存窗口：
+boot 分区 96 MiB，而 kernel 字段自己也要占地方（`gzip(BootShim+FD)+DTB`，UEFI 未构建、
+尺寸未知），所以下面这个减法给出的是**上限里的上限**——假定卷独占分区：
 
 ```
 100 663 296 B   分区
@@ -50,14 +53,10 @@ boot 分区 96 MiB，卷要内嵌到 kernel 字段，所以分母是分区而不
 =   100 651 008 B   = 95.988 MiB
 ```
 
-取整到 MiB ⇒ **`payload.size_mib = 95`**（99 614 720 B），装完还剩 1 036 288 B（≈1.0 MiB）。
-两种读法结论一样：不算签名页是 100 655 104 B（95.992 MiB），算上是 100 651 008 B（95.988 MiB），
-**两种都只能取 95**，所以不用为了“要不要签名”再改一次数。
-内存侧同样成立：110 MiB 窗口 − 95 MiB 卷 = 15 MiB 给 XNU。
-
-选“缩小卷”而不是“压缩卷”：压缩会引入一个本机无法验证的构建依赖，而这块板连 XNU 都还没跑起来。
-真正的 `kernel.macho` / ADT / `unixnu.toml` 尺寸要等 UEFI 构建出来才能测，
-在那之前 95 MiB 是**上限**，不是“已经放得下”的证明。
+取整到 MiB ⇒ 卷的理论上限 **95 MiB**（`payload.size_mib = 95`，99 614 720 B）。
+**真实上限 = 95 MiB − kernel 字段实际大小**，而那个值要等 UEFI 构建出来才能测；
+所以 95 是“绝对不会超过”，不是“已经放得下”。首批 RAM 启动干脆不用卷（`--ramdisk none`）。
+内存侧同理：110 MiB 窗口 − 卷 = 留给 XNU 的余量。
 
 ## 3. vendor_boot 与 DTB 数量
 
@@ -127,3 +126,125 @@ bootloader 装载逻辑决定，只有 `fastboot boot` 到真机才能确认（�
 - `vendor_boot` 的 vendor ramdisk 内容（1 条 108 字节的 table entry 只给了偏移/大小）；
 - dtbo 的 10 个 overlay 分别对应哪块屏/哪个 board（需要逐个解 FDT，本次没做）；
 - GKI 版本与 kernel 命令行在 v4 头里的落位（本机 `os_version = 0`，没有可用版本号）。
+
+## 6. 把 14 个 DTB 拆出来（可复现）
+
+上文的 dtb 区就在 `vendor_boot_b` 里，不需要解包工具，按 FDT 头的 `totalsize` 递进就能切开：
+
+```sh
+# 1) 取 DTB 区：从 18808832 起抓 1860 页 = 7618560 B
+adb exec-out "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=4096 skip=4592 count=1860 2>/dev/null'" > .cache/fdt-region.bin
+# 区域 sha256 = 692b62272643eb6a2f537df4da3b40e38fbd597198f7bcb83684b65751a85bf8
+# 区域内 FDT 合计 7617736 B，尾部 824 B 填充
+
+# 2) 按 magic d00dfeed + be32(offset+4) 的 totalsize 逐块切，写 .cache/fdt/NN.dtb 并算 sha256
+```
+
+14 块首尾相接，逐块的 `offset / size / sha256` 与解析出的根属性见
+`evidence/boot/2026-12-15-fdt-extract.txt`（那里是完整清单，本节只留结论）。
+**`.dtb` 二进制只落在 `.cache/fdt/`（gitignored），仓库里只有清单和 sha256。**
+
+### 哪一个 DTB 属于本机
+
+| 分组 | 编号 | `qcom,msm-id` | 说明 |
+| --- | --- | --- | --- |
+| alor / alorp | #00–#05 | 0x2c0 / 0x2ad / 0x2d7 | 别的 SoC 族，本机用不上 |
+| canoe | #06–#09 | 0x294 / 0x1000294 | SM8850 的兄弟平台 |
+| **canoep** | **#10–#13** | **0x295 / 0x1010295** | 本机一族 |
+
+本机 `soc_id` = 661 = **0x295**、`/sys/devices/soc0/revision` = **2.0**，所以候选是
+`(0x295, 0x20000)` = **#12 「CanoeP v2 SoC」**（#13 是同一 SoC 的 v1 变体，
+#10/#11 是带 “Alt. Thermal Profile” 的变体）。
+
+两条限制必须一起记住，否则会挑错：
+
+- **14 个 FDT 的 `qcom,board-id` 全是 `(0x0,0x0)`**，而运行中的树是 `(0x8,0x0)`。
+  board-id 是 dtbo 里的 overlay 打上去的，**不能拿 board-id 挑基础 DTB**，只有 msm-id(+rev) 能挑。
+- 运行中的 `/proc/device-tree` 是「基础 DTB + 10 个 dtbo overlay」合并后的树：
+  它有 5 项 compatible、8 对 msm-id、board-id 0x8，而 #12 只有 1 项 / 1 对 / `(0x0,0x0)`。
+  所以 **#12 只是底座，不等于运行时的树**。
+
+残留不确定性：`0x20000 ↔ "2.0"` 是 Qualcomm 的惯例，不是在这台机器上证过的映射。
+一锤定音要靠 RAM 启动之后打印 DT 的 `model`，而这一步还没做。
+
+## 7. `unixnu bootimg` 的输入（已核源码，尚未运行）
+
+下面的上游事实不是转述，是我自己拉 `api.github.com` 读到的
+（`scripts/unixnu/bootimg.py`、`scripts/unixnu/devicetree.py`，
+commit `46e733132a52b16fb92f12802cfbe244814e6f2b`）：
+
+| 事实 | 来源行 | 对本机的意义 |
+| --- | --- | --- |
+| kernel 字段 = `gzip(BootShim + UEFI FD) + DTB` | `bootimg.py` 模块 docstring、`build()` | FD 坐 kernel 字段，不是 payload |
+| `[bootimg.image]` 只覆盖 `DEFAULTS` | `bootimg.py:69` | `header_version` 必须在这里写 4 |
+| `header_version` 默认 **0** | `bootimg.py:21` | 不写就产出一个 v0 镜像，本机 ABL 直接拒 |
+| `max_image_bytes` 在 `[bootimg]` | `bootimg.py:140` | 已经写成 100663296（分区实测值） |
+| payload 是 **ramdisk** | `bootimg.py:120-122`（空 ramdisk → `ramdisk_size=0`） | 走 ramdisk，正好是本机 ABL 会覆盖的字段 |
+| `owned_memory_size` 必须 256 MiB..16 GiB、2 MiB 步进 | `devicetree.py:319-322` | 我们的 0x6E00000（110 MiB）**会被拒**，见下 |
+| ADT 只接受恰好一段连续 DRAM | `devicetree.py:304-307` | 且 `payload.dram_size` 必须等于那段的 reg |
+
+文件级输入（首批 RAM 启动）：
+
+| 输入 | 值 | 备注 |
+| --- | --- | --- |
+| DTB | `.cache/fdt/12.dtb` | 基础 DTB；验证只查 FDT magic + totalsize |
+| UEFI FD | 尚未构建（Mu-Silicium 还没有 `opd2511Pkg`） | kernel 字段的一半 |
+| ramdisk | **`--ramdisk none`** | 菜单在 FD 里；不带 payload 是首个可启动状态 |
+| 页大小 | 4096 | `[bootimg.image] pagesize`，与两个头一致 |
+| 头版本 | 4（`header_size` 1584） | `[bootimg.image] header_version = 4` |
+| 卷 | 不用 | 真要用，上限 = 95 MiB − kernel 字段实际大小 |
+
+### 命令行旗标（参数名已核源码，未运行）
+
+`unixnu bootimg` 完整的子命令参数就三个专属旗标（`cli.py:70-73`，同一 commit）：
+
+```sh
+./unixnu bootimg -D ../UniXNU-opd2511 --uefi ../Mu-Silicium \
+  --fd ../Mu-Silicium/Build/opd2511Pkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd \
+  --dtb .cache/fdt/12.dtb --ramdisk none
+```
+
+| 旗标 | 语义（出处） | 本机取值 |
+| --- | --- | --- |
+| `--uefi DIR` | Mu-Silicium 检出，BootShim 与 mkbootimg.py 都从这里取（`cli.py:28`、`bootimg.py:28-30`） | 必填，否则报 `the firmware needs a Mu-Silicium checkout` |
+| `--fd FILE` | 固件卷；不给则用 `[firmware] fd` 的构建产物（`cli.py:211`） | 构建出来的 FD |
+| `--dtb FILE` | 编译好的 FDT；只校验 magic `d0 0d fe ed` 与 totalsize（`bootimg.py:103-104`） | `.cache/fdt/12.dtb` |
+| `--ramdisk none` | 显式空 ramdisk → `ramdisk_size = 0`；**不写 `none` 时会自动把 payload 产物当 ramdisk**（`cli.py:217-221`） | `none` |
+| `-D DIR` | 设备仓库（`cli.py:20`） | `../UniXNU-opd2511` |
+
+两个容易踩的细节：
+
+- `--ramdisk none` 不只让 ramdisk 为空，`cli.py:221-222` 连 `payload.require_complete()` 都跳过——
+  所以首个 RAM 启动**不需要先有 payload**，这与「payload 坐 ramdisk 字段、而本机 ABL 会覆盖它」正好自洽。
+- `--fd` 给的文件必须与 Mu-Silicium `Resources/Configs/opd2511.toml` 的 `[uefi_fd] size` **字节数相等**
+  （`bootimg.py:87-90`），否则报 `firmware volume is 0x… bytes, the device config says 0x…`。
+  base/size 改成从 board.toml 读是不可能的：那两个值只在上游设备配置里。
+
+还有一个**与本机测得的 stock 镜像不同**的点，先说在前面：Mu-Silicium 的 `mkbootimg.py:44/:127-129`
+在 `header_version >= 4` 时无条件写 `signature_size = 4096`，而 `boot_b` 实测是 **0**（第 2 节）。
+`header_size = 1584` 两边一致（`mkbootimg.py:43` vs 实测 `0x630`），所以差的只是签名区长度。
+`unixnu` 自己的校验只比对 kernel/ramdisk 字节（`bootimg.py:191-199`），不会提醒这件事；
+ABL 在不在意，只能靠第一次 `fastboot boot` 回答。这算“预期差异”，不算 bug。
+
+### 已写入 `board.toml` 的两行（否则工具默认值是错的）
+
+```toml
+[bootimg.image]
+header_version = 4
+pagesize = 4096
+```
+
+以及 `[bootimg] max_image_bytes = 100663296`（分区实测值，让工具自己拦超限）。
+`tests/test_board_toml.py` 会拿这两行去对证据（header v4 / page 4096 / 分区大小），改了数字会红。
+
+### 未解决：`owned_memory_size` 低于 ADT 下限
+
+实测窗口是 **110 MiB**（`0x6E00000`，见 docs/device.md），而 ADT 要求 **≥256 MiB**。
+三个选项，都需要人拍板，这里不自己选：
+
+1. 保持实测值 0x6E00000，ADT 步骤会报 `Owned memory must be 256 MiB to 16 GiB in 2 MiB steps`——
+   真话，但意味着 ADT 不生成；
+2. 写 0x10000000（256 MiB）过校验——**超出实测空档，属于虚报**，除非真机能证明那额外的 146 MiB 是空的；
+3. RAM 启动阶段干脆不用 ADT / 不给这个键（`devicetree.py:319` 是 `if options.get(...)`，不给就跳过）。
+
+本文与 `board.toml` 目前选 1：保留实测值 + 写明会被拒，不把窗口写大。

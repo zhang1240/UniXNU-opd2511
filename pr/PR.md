@@ -119,8 +119,13 @@ or pace the queries.
 1. **`record_state = "missing"`.** Chosen for a record that exists while the port does
    not boot. If a maintainer reads `missing` as "no record at all", say so and change
    it — that is the one call this record cannot make for itself.
-2. **`os_profile = "ipados-17.7.11-21H461"`.** The profile the other SM8850 ports
-   use. It has never been exercised on this board, because nothing has booted here.
+2. **`os_profile = "macos-27.3-26C5035r"`.** The user's target is macOS, not iPadOS.
+   The string is verified against upstream: `profiles/os/` lists exactly one macOS
+   profile and that is its name (checked 2026-12-15). It has never been exercised on
+   this board, because nothing has booted here. If the intent is to publish a
+   bring-up record rather than a macOS claim, the iPadOS profile the other SM8850
+   ports use is `ipados-17.7.11-21H461` — swapping it back is a one-line change, and
+   that is the maintainer's call, not ours.
 3. **`components`.** The four names — `ArmDTPlatform`, `ArmCpu`, `XnuPrelink`,
    `DarwinBoot` — are the ones the device repo actually wires, and no others are
    claimed. They were run through the device repo's validator against a four-entry

@@ -370,6 +370,46 @@ def test_payload_volume_fits_the_boot_partition():
     )
 
 
+def test_image_settings_match_measured_header():
+    """工具默认 header_version=0，本机 ABL 只收 v4；这两行必须与证据对得上。"""
+    image = load()["bootimg"]["image"]
+    assert image["header_version"] == 4, (
+        f"[bootimg.image].header_version={image['header_version']!r}; bootimg.py defaults to 0 "
+        "and this board's header is v4"
+    )
+    assert image["pagesize"] == 4096, f"[bootimg.image].pagesize={image['pagesize']!r}"
+
+    boot = (ROOT / "evidence" / "boot" / "2026-12-15-boot-header.txt").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    vendor = (ROOT / "evidence" / "boot" / "2026-12-15-vendor_boot-header.txt").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    assert re.search(r"header_version\s+4\b", boot), "evidence no longer shows header_version 4"
+    assert re.search(r"page_size\s+0x1000 = 4096", vendor), "evidence no longer shows page_size 4096"
+
+
+def test_max_image_bytes_matches_boot_partition():
+    """上限就该是分区实测值，不是拍脑袋的整数。"""
+    assert load()["bootimg"]["max_image_bytes"] == boot_partition_bytes(), (
+        "[bootimg].max_image_bytes must equal the measured boot partition size"
+    )
+
+
+def test_adt_owned_memory_floor_conflict_is_documented():
+    """实测窗口 110 MiB 低于 ADT 的 256 MiB 下限，文档必须把冲突与选项写出来。"""
+    owned = hexval("payload.adt.owned_memory_size")
+    if owned >= 0x10000000:
+        return
+    doc = (ROOT / "docs" / "boot-image.md").read_text(encoding="utf-8")
+    assert "Owned memory must be 256 MiB" in doc, (
+        "docs/boot-image.md must quote the ADT rejection this value will cause"
+    )
+    assert "256 MiB" in doc and "实测" in doc, (
+        "the conflict block must contrast the ADT floor with the measured window"
+    )
+
+
 def test_volume_smaller_than_other_ports_is_explained():
     """本机卷比同类机的 180 MiB 小，docs 必须写清是窗口卡死的，不是随手写的。"""
     size_mib = int(load()["payload"]["size_mib"])

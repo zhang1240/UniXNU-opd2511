@@ -42,8 +42,11 @@ revision = "674a02621b1ec7f7b4d2b09138b6cdb824083065"
 # part of this record's schema.)
 board = "opd2511"
 
-# The profile other SM8850 ports use. Never exercised on this board.
-os_profile = "ipados-17.7.11-21H461"
+# TARGET OS: macOS (user's choice). The exact profile string is verified against
+# upstream's profile list: `macos-27.3-26C5035r` is the only macOS profile in
+# UniXNU/UniXNU `profiles/os/` as listed on 2026-12-15. Never exercised on this
+# board — nothing has booted here, on macOS or iPadOS.
+os_profile = "macos-27.3-26C5035r"
 
 # Only what the device repo actually wires today (board.toml [firmware].packages:
 # {tree}/drivers/DarwinBoot plus the platform/UEFI packages). No UFS, GPU, panel,

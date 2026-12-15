@@ -1,0 +1,11 @@
+##
+# Package declaration for opd2511Pkg.
+#
+# Upstream's platform packages ship this .dec as a zero-byte file (checked:
+# Platforms/OnePlus/paganiPkg/pagani.dec and Xiaomi/annibalePkg/annibale.dec are
+# both 0 bytes at Mu-Silicium 0842714). It exists so the package directory has a
+# declared package; no PCDs are added here, deliberately - this port has no
+# measured board values that belong in a DEC.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
