@@ -24,11 +24,18 @@ requires_kernel_header = true
 # UEFI FD Configs
 #
 [uefi_fd]
-# CHOSEN, NOT MEASURED. The FD has to sit inside the one measured free window
-# (0xC7800000 + 110 MiB, board.toml). 0xC7900000 leaves the first MiB for BootShim
-# and is 1 MiB-aligned; 0x300000 (3 MiB) is the size every comparable platform uses.
-# BootShim is assembled with these two numbers (-DFD_BASE/-DFD_SIZE), so they must
-# match what MemoryMapLib reserves: UEFI_FD is 0xC7900000, 0x00300000.
+# CHOSEN, NOT MEASURED - and the relationship matters more than the number.
+#
+# The kernel field is gzip(BootShim + UEFI FD) + DTB and the ABL loads it at
+# load_base = 0xC7800000, so the FD lands immediately AFTER BootShim in RAM.
+# BootShim is assembled with -DFD_BASE/-DFD_SIZE and relocates the volume there,
+# so FD base must equal load_base + (BootShim size), which is not measured yet.
+# 0xC7900000 is a 1 MiB placeholder for that sum, kept 1 MiB-aligned; if BootShim
+# turns out to be ~4-16 KiB, the real value is ~0xC7801000 and this must change to
+# match MemoryMapLib's UEFI_FD entry in the same edit.
+#
+# The size is the safer half: 0x300000 (3 MiB) is what every comparable platform
+# uses, and unixnu bootimg checks --fd against it (bootimg.py:87-90).
 base = 0xC7900000
 size = 0x300000
 

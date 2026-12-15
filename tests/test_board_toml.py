@@ -22,6 +22,7 @@ TODO_MARK = "TODO(measure)"
 HEX_RE = re.compile(r"^0x[0-9A-Fa-f]{1,16}$")
 WINDOW_TAG = "实测窗口，硬件未验证"
 BUILD_TAG = "构建参数，非实测"
+FLOOR_TAG = "ADT 取值下限，非本机可给 XNU 的内存"
 
 REQUIRED = {
     "board": ["name", "soc", "description", "kit"],
@@ -167,6 +168,28 @@ def origin_slug() -> str | None:
     return match.group(1).rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
 
 
+def test_schema_version_is_two():
+    """cli.py 只在 schema_version == 2 时才跑 config_fragments / patches.plan；缺键会静默降级。"""
+    data = load()
+    assert data.get("schema_version") == 2, (
+        f"top-level schema_version must be 2 (got {data.get('schema_version')!r}); without it the "
+        "upstream tool treats the board as schema 1 and silently skips patch planning"
+    )
+    # 上游记录里的 format 与它必须一致；pr/ 不在时只跑前半句。
+    record = ROOT / "pr" / "devices-entry.toml"
+    if record.is_file():
+        with record.open("rb") as fh:
+            entry = tomllib.load(fh)
+        devices = entry.get("device")
+        if isinstance(devices, dict):
+            devices = [devices]
+        fmt = (devices or [{}])[0].get("format")
+        assert fmt == data["schema_version"], (
+            f"pr/devices-entry.toml says format={fmt!r} but board.toml schema_version="
+            f"{data['schema_version']!r}"
+        )
+
+
 def test_board_name_matches_kit():
     """name 与 kit 是同一个东西的两个写法；改一个不改另一个就是改名漏改。"""
     data = load()
@@ -250,16 +273,20 @@ def test_no_placeholders_remain():
 def test_window_keys_are_tagged_not_called_measured():
     """三个窗口值必须在 [provenance] 里标成“实测窗口，硬件未验证”，不能自称实测。"""
     provenance = load()["provenance"]
-    windows = {"bootimg.load_base", "payload.dram_size", "payload.adt.owned_memory_size"}
+    windows = {"bootimg.load_base", "payload.dram_size"}
     missing = windows - set(provenance)
     assert not missing, f"[provenance] does not tag {sorted(missing)}"
     for key, value in provenance.items():
-        assert value in {"实测", "待测", WINDOW_TAG, BUILD_TAG}, f"{key} has unknown provenance {value!r}"
+        assert value in {"实测", "待测", WINDOW_TAG, BUILD_TAG, FLOOR_TAG}, f"{key} has unknown provenance {value!r}"
         assert key.split(".")[-1] in dig(load(), ".".join(key.split(".")[:-1])), (
             f"[provenance] names {key}, which does not exist in board.toml"
         )
     for key in windows:
         assert provenance[key] == WINDOW_TAG, f"{key} must be tagged {WINDOW_TAG}, got {provenance[key]!r}"
+    assert provenance["payload.adt.owned_memory_size"] == FLOOR_TAG, (
+        "owned_memory_size is the ADT's floor, not a measured window: "
+        f"got {provenance['payload.adt.owned_memory_size']!r}"
+    )
 
 
 def test_build_parameters_are_not_labelled_measured():
@@ -288,30 +315,25 @@ def test_load_base_matches_measured_kernel_code():
 def test_memory_windows_stay_inside_measured_system_ram():
     base = hexval("bootimg.load_base")
     dram = hexval("payload.dram_size")
-    owned = hexval("payload.adt.owned_memory_size")
 
     seg_start, seg_end = containing_ram(base)
-    for name, size in (("payload.dram_size", dram), ("payload.adt.owned_memory_size", owned)):
-        assert size % 0x10000 == 0, f"{name}={size:#x} is not 64 KiB aligned"
-        assert base + size - 1 <= seg_end, (
-            f"{name} window {base:#x}..{base + size - 1:#x} runs past the measured System RAM "
-            f"end {seg_end:#x} (segment {seg_start:#x}..{seg_end:#x})"
-        )
-    assert owned <= dram, f"owned {owned:#x} must not exceed dram {dram:#x}"
+    assert dram % 0x10000 == 0, f"payload.dram_size={dram:#x} is not 64 KiB aligned"
+    assert base + dram - 1 <= seg_end, (
+        f"window {base:#x}..{base + dram - 1:#x} runs past the measured System RAM "
+        f"end {seg_end:#x} (segment {seg_start:#x}..{seg_end:#x})"
+    )
 
 
 def test_window_ends_exactly_at_the_first_persistent_reservation():
     """窗口 = load_base 到第一条持久保留段；改任何一个数字，这条就该红。"""
     base = hexval("bootimg.load_base")
     dram = hexval("payload.dram_size")
-    owned = hexval("payload.adt.owned_memory_size")
     boundary = first_persistent_reservation(base)
 
-    assert owned == dram, f"dram {dram:#x} and owned {owned:#x} must describe the same window"
-    assert owned % 0x200000 == 0, f"window {owned:#x} must be 2 MiB aligned"
-    gap = boundary - (base + owned)
+    assert dram % 0x200000 == 0, f"window {dram:#x} must be 2 MiB aligned"
+    gap = boundary - (base + dram)
     assert 0 <= gap < 0x200000, (
-        f"window {base:#x}..{base + owned - 1:#x} must stop before the reservation at "
+        f"window {base:#x}..{base + dram - 1:#x} must stop before the reservation at "
         f"{boundary:#x} and waste less than 2 MiB on alignment, but the gap is {gap:#x}"
     )
 
@@ -319,19 +341,19 @@ def test_window_ends_exactly_at_the_first_persistent_reservation():
 def test_window_excludes_every_persistent_child_range():
     """把 System RAM 的所有子段减掉后，窗口里只允许剩当前内核映像自己的那几段。"""
     base = hexval("bootimg.load_base")
-    owned = hexval("payload.adt.owned_memory_size")
+    dram = hexval("payload.dram_size")
     seg_start, _ = containing_ram(base)
     lo, hi = kernel_image_extent()
 
     inside = [
         (start, end, label)
         for start, end, label in iomem_ranges()
-        if label != "System RAM" and seg_start <= start and base <= start < base + owned
+        if label != "System RAM" and seg_start <= start and base <= start < base + dram
     ]
     for start, end, label in inside:
         assert lo <= start and end <= hi, (
             f"{start:08x}-{end:08x} ({label}) sits inside the window "
-            f"{base:#x}..{base + owned - 1:#x} but is not part of the transient kernel image"
+            f"{base:#x}..{base + dram - 1:#x} but is not part of the transient kernel image"
         )
 
 
@@ -396,18 +418,28 @@ def test_max_image_bytes_matches_boot_partition():
     )
 
 
-def test_adt_owned_memory_floor_conflict_is_documented():
-    """实测窗口 110 MiB 低于 ADT 的 256 MiB 下限，文档必须把冲突与选项写出来。"""
+def test_owned_memory_size_is_the_adt_floor_not_a_measurement():
+    """owned_memory_size 现在装的是 ADT 下限（256 MiB），不是实测窗口；两者不能混淆。"""
     owned = hexval("payload.adt.owned_memory_size")
-    if owned >= 0x10000000:
-        return
+    dram = hexval("payload.dram_size")
+    assert owned == 0x10000000, (
+        f"payload.adt.owned_memory_size={owned:#x}; the ADT accepts 256 MiB..16 GiB in 2 MiB steps, "
+        "so the stored value must be the 256 MiB floor (devicetree.py:319-322)"
+    )
+    assert owned >= 0x10000000 and owned % 0x200000 == 0
+    assert owned > dram, (
+        "the ADT floor being larger than the measured window is the whole point — if it is not, "
+        "one of the two keys has the wrong value"
+    )
+    provenance = load()["provenance"]
+    assert provenance["payload.adt.owned_memory_size"] == FLOOR_TAG, (
+        "the ADT floor must be tagged as such, never as a measured window"
+    )
     doc = (ROOT / "docs" / "boot-image.md").read_text(encoding="utf-8")
-    assert "Owned memory must be 256 MiB" in doc, (
-        "docs/boot-image.md must quote the ADT rejection this value will cause"
+    assert "256 MiB" in doc and "110 MiB" in doc, (
+        "docs/boot-image.md must contrast the ADT floor with the measured window"
     )
-    assert "256 MiB" in doc and "实测" in doc, (
-        "the conflict block must contrast the ADT floor with the measured window"
-    )
+    assert "Owned memory must be 256 MiB" in doc, "the doc must quote the constraint it is obeying"
 
 
 def test_volume_smaller_than_other_ports_is_explained():

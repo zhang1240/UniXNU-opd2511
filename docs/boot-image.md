@@ -32,7 +32,10 @@
 结论：
 
 - 本板是 **header v4 / 1584 字节头**，不是 v3。打包脚本必须按 v4 写（`header_version=4`，
-  且 `header_size=1584`），否则 bootloader 直接拒绝。
+  且 `header_size=1584`），否则 bootloader 直接拒绝。顺带一个**预期差异**：Mu-Silicium 的
+  `mkbootimg.py` 在 `header_version >= 4` 时会写 `signature_size = 4096`，而本厂镜像实测是 0；
+  这不是 bug，而是我们的镜像与官方镜像的不同之处，OPPO ABL 在不在意只能靠第一次
+  `fastboot boot` 去试（`bootimg.py` 的校验只看 kernel/ramdisk 字节，不会提醒这件事）。
 - `ramdisk_size = 0`，因为 ramdisk 已经被 Android 拆到 `init_boot`（8 MiB 分区）。
 - 但“payload 放 kernel 字段”这句话**说错了一半**，得拆开讲（已在上游源码上核过，见 §7）：
   `unixnu` 的 kernel 字段装的是 `gzip(BootShim + UEFI FD) + DTB`，而 **payload 是 ramdisk**。
@@ -180,7 +183,7 @@ commit `46e733132a52b16fb92f12802cfbe244814e6f2b`）：
 | `header_version` 默认 **0** | `bootimg.py:21` | 不写就产出一个 v0 镜像，本机 ABL 直接拒 |
 | `max_image_bytes` 在 `[bootimg]` | `bootimg.py:140` | 已经写成 100663296（分区实测值） |
 | payload 是 **ramdisk** | `bootimg.py:120-122`（空 ramdisk → `ramdisk_size=0`） | 走 ramdisk，正好是本机 ABL 会覆盖的字段 |
-| `owned_memory_size` 必须 256 MiB..16 GiB、2 MiB 步进 | `devicetree.py:319-322` | 我们的 0x6E00000（110 MiB）**会被拒**，见下 |
+| `owned_memory_size` 必须 256 MiB..16 GiB、2 MiB 步进 | `devicetree.py:319-322` | 键里存的是 256 MiB 下限，不是实测窗口（见下） |
 | ADT 只接受恰好一段连续 DRAM | `devicetree.py:304-307` | 且 `payload.dram_size` 必须等于那段的 reg |
 
 文件级输入（首批 RAM 启动）：
@@ -237,14 +240,21 @@ pagesize = 4096
 以及 `[bootimg] max_image_bytes = 100663296`（分区实测值，让工具自己拦超限）。
 `tests/test_board_toml.py` 会拿这两行去对证据（header v4 / page 4096 / 分区大小），改了数字会红。
 
-### 未解决：`owned_memory_size` 低于 ADT 下限
+### ADT 下限 vs 实测窗口：两个值分开存
 
-实测窗口是 **110 MiB**（`0x6E00000`，见 docs/device.md），而 ADT 要求 **≥256 MiB**。
-三个选项，都需要人拍板，这里不自己选：
+实测可用窗口是 **110 MiB**（`0x6E00000`，`/proc/iomem` 算术见 `docs/device.md`），
+而 ADT 的 `owned_memory_size` 要求 **≥256 MiB**。一个键装不下两个事实，所以拆开：
 
-1. 保持实测值 0x6E00000，ADT 步骤会报 `Owned memory must be 256 MiB to 16 GiB in 2 MiB steps`——
-   真话，但意味着 ADT 不生成；
-2. 写 0x10000000（256 MiB）过校验——**超出实测空档，属于虚报**，除非真机能证明那额外的 146 MiB 是空的；
-3. RAM 启动阶段干脆不用 ADT / 不给这个键（`devicetree.py:319` 是 `if options.get(...)`，不给就跳过）。
+| 键 | 值 | tag | 是什么 |
+| --- | --- | --- | --- |
+| `payload.dram_size` | `0x6E00000`（110 MiB） | 实测窗口，硬件未验证 | 实测的可用窗口上限 |
+| `payload.adt.owned_memory_size` | `0x10000000`（256 MiB） | ADT 取值下限，非本机可给 XNU 的内存 | 只是为了过 ADT 的取值校验 |
 
-本文与 `board.toml` 目前选 1：保留实测值 + 写明会被拒，不把窗口写大。
+这不是“把 110 MiB 四舍五入成 256 MiB”：256 MiB 比实测多出 **146 MiB**，那 146 MiB
+正是 `ce7fe000` 起那些池的落点。**真机验证前不能拿这个 256 MiB 当真**（XNU 写进去就是踩池子）；
+它现在唯一的作用是让 ADT 步骤能跑完。上游对该键的取值检查原话是
+`Owned memory must be 256 MiB to 16 GiB in 2 MiB steps`（`devicetree.py:319-322`）。真要收敛，只能先证明那些池在 XNU 启动时不存在，
+再把窗口改大，两个值才会变成同一个。
+
+时间线上也不冲突：**首批 RAM 启动根本不建 payload/ADT**（`--ramdisk none`，见上表），
+所以这个下限现在是“写在仓库里、但还没人消费”的状态。

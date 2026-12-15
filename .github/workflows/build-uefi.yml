@@ -54,6 +54,14 @@ jobs:
     outputs:
       present: ${{ steps.check.outputs.present }}
     steps:
+      # Device repo first, at the workspace root. It must run BEFORE any `path:`
+      # checkout: actions/checkout defaults to `clean: true`, which would delete an
+      # earlier checkout that is untracked in this repo (e.g. Mu-Silicium/).
+      - name: Check out the device repo (package source)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEVICE_REF }}
+
       - name: Check out Mu-Silicium at the pinned commit
         uses: actions/checkout@v4
         with:
@@ -127,8 +135,10 @@ jobs:
           # Upstream is read-only for us: the package and its Resources/Configs entry
           # are copied into the checkout instead of being committed to Mu-Silicium.
           mkdir -p Mu-Silicium/Platforms/Oppo
-          cp -a uefi/opd2511Pkg Mu-Silicium/Platforms/Oppo/opd2511Pkg
-          cp -a uefi/opd2511.toml Mu-Silicium/Resources/Configs/opd2511.toml
+          # Source of truth is the device-repo checkout at UniXNU-opd2511/, not the
+          # workspace root (which holds UniXNU/ and Mu-Silicium/ at this stage).
+          cp -a UniXNU-opd2511/uefi/opd2511Pkg Mu-Silicium/Platforms/Oppo/opd2511Pkg
+          cp -a UniXNU-opd2511/uefi/opd2511.toml Mu-Silicium/Resources/Configs/opd2511.toml
           test -f Mu-Silicium/Platforms/Oppo/opd2511Pkg/opd2511.dsc
           test -f Mu-Silicium/Resources/Configs/opd2511.toml
           echo "overlaid:"

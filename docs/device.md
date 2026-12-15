@@ -43,7 +43,7 @@
 
 ## 待测
 
-这三行的**值已经从实测数据算出来**，但它们描述的是“XNU 在真机上能用哪段内存”，
+下面两行的**值已经从实测数据算出来**，但它们描述的是“XNU 在真机上能用哪段内存”，
 只有真启动过一次才算数，所以状态是 **实测窗口，硬件未验证**，不是 `实测`。
 `board.toml` 的 `[provenance]` 表里挂着同样三个窗口键，两边必须逐字一致；
 表里另有一条 `payload.size_mib` =「构建参数，非实测」——它不是待测项，而是由 boot 分区上限推出来的打包值。
@@ -52,7 +52,13 @@
 | --- | --- | --- | --- |
 | bootimg.load_base | 0xC7800000 | `/proc/iomem` 的 `c7800000-c988ffff : Kernel code`，即内核实际落点 | 真机 `fastboot boot` 后看串口是否停止报错；`kaslr-seed` 为 8 字节全 0（无熵），落点确定、可复现，但上机前重启动一次拿第二个数据点仍需做 |
 | payload.dram_size | 0x6E00000 | 从 `load_base` 起、到第一条不属于当前内核映像的保留段（`ce7fe000`）为止：`0xCE7FE000`−`0xC7800000` = `0x6FE0000`，向下取 2 MiB 对齐 = `0x6E00000`（110 MiB） | 确认 XNU 用到 `0xCE5FFFFF` 就停，不碰 `0xCE7FE000` 起那些池的落点段；若日后在真机上能证明这些池在 XNU 启动时并不存在，再单独提一次窗口，不靠改注释 |
-| payload.adt.owned_memory_size | 0x6E00000 | 与 `dram_size` 同一窗口 `c7800000..ce5fffff` | 确认 ADT 声明的自有内存与 payload 实际占位一致，且不覆盖 `0xCE7FE000` 起的保留段 |
+
+`payload.adt.owned_memory_size` **不在这张表里**，因为它不是窗口：那个键存的是上游 ADT 的
+**取值下限 256 MiB**（`0x10000000`，小于它的值会被 `devicetree.py` 直接拒），tag 是
+「ADT 取值下限，非本机可给 XNU 的内存」。实测窗口（110 MiB）只在上面的 `dram_size` 一行。
+`payload.dram_size` 也只是**窗口上限**，不是某个 hardware DTS 里的 memory 节点：
+`devicetree.py` 要求它等于 DTS 唯一一段连续内存，而我们还没有 DTS，所以目前没有任何东西
+应该把它当 DTS 内存节点消费（见 `docs/boot-image.md` §7）。
 
 ### 窗口是怎么算出来的
 

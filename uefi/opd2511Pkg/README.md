@@ -49,9 +49,14 @@ which is why that file is part of the overlay rather than of this directory.
 
 ## Not measured / TODO, in one list
 
-- `[uefi_fd] base/size` in `uefi/opd2511.toml` — **chosen** (0xC7900000 / 3 MiB)
-  to sit inside the measured window; BootShim is compiled with them, so they must
-  stay equal to `UEFI_FD` in `MemoryMapLib.c`.
+- `[uefi_fd] base/size` in `uefi/opd2511.toml` — **chosen**. Size 3 MiB is what
+  comparable platforms use and `unixnu bootimg` checks `--fd` against it. **Base is
+  the weak one**: the kernel field is gzip(BootShim + FD) + DTB loaded at
+  0xC7800000, so the FD sits immediately after the shim and `base` must equal
+  `load_base + BootShim size`. 0xC7900000 is a 1 MiB placeholder for that sum;
+  when the shim is first assembled, re-derive it and move `UEFI_FD` in
+  `MemoryMapLib.c` in the same commit or the firmware will relocate the volume onto
+  a region it is still reading from.
 - `[boot_shim] requires_kernel_header` — whether this ABL checks the ARM64 header.
 - `PcdSystemMemoryBase` — Qualcomm DRAM base, inherited.
 - SoC register regions (UFS, QUPv3, TLMM, GIC) — deliberately absent from the

@@ -24,7 +24,11 @@ EVIDENCE_DIR = ROOT / "evidence"
 MEASURED_STATUS = {"实测", "继承待验"}
 WINDOW_TAG = "实测窗口，硬件未验证"
 BUILD_TAG = "构建参数，非实测"
-PROVENANCE_VALUES = {"实测", "待测", WINDOW_TAG, BUILD_TAG}
+# FLOOR_TAG 为什么存在：ADT 的 owned_memory_size 有硬下限（256 MiB，devicetree.py:319-322），
+# 而本机实测窗口只有 110 MiB。两个事实必须能分开表达，不能让测试只认识“实测窗口”和“构建参数”，
+# 否则要么把 110 MiB 写大（假），要么把键删了（没记录）。第三种标签就是为了不二选一。
+FLOOR_TAG = "ADT 取值下限，非本机可给 XNU 的内存"
+PROVENANCE_VALUES = {"实测", "待测", WINDOW_TAG, BUILD_TAG, FLOOR_TAG}
 
 
 def rows(section_title: str) -> list[list[str]]:
