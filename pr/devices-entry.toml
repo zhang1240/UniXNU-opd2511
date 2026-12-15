@@ -32,10 +32,10 @@ summary = "Bring-up: board facts measured over adb; UEFI not built, XNU never bo
 # GitHub repository id. Stable across commits, unlike the revision.
 repository_id = 1497445388
 
-# PLACEHOLDER — must be replaced with the device repo's commit SHA at release.
-# Deliberately not a real-looking hash: the repo's history is being rewritten, and
-# a stale or purged SHA in a record is worse than an obvious placeholder.
-revision = "REPIN_AT_RELEASE"
+# Device repo commit this record describes: the content commit that adds the
+# measured board data, boot-image layout and dual-boot notes. This record file
+# itself is the only thing added after it.
+revision = "674a02621b1ec7f7b4d2b09138b6cdb824083065"
 
 # board slug, equal to board.toml [board].kit.
 # (ro.product.device is OP6546L1; that value stays in the device repo, it is not
