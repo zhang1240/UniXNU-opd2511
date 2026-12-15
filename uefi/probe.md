@@ -13,12 +13,13 @@ no tokens.
 The rest of the detail is in `uefi/README.md` (what the package must contain) and
 `uefi/Dockerfile` (the toolchain).
 
-Short answer: **the engine runs and the registry works; the internet is the
-blocker.** HTTPS from inside a container fails certificate verification, host
-fetches are slow enough that the full Mu-Silicium tree is a multi-hour download,
-and a firmware build needs that tree plus its submodules. What *does* work is
-`api.github.com`, `github.com`, `codeload.github.com` (slowly), and the Ubuntu/HTTP
-Debian paths.
+Short answer: **the engine runs, the registry works, the internet does not.** HTTPS
+from inside a container fails certificate verification, every large host transfer
+runs at 15–17 KB/s, and a firmware build needs ~136 MB of source plus submodules.
+The toolchain image therefore did **not** build here, and nothing in this repo
+claims it did. What *does* work is `api.github.com`, `github.com`,
+`codeload.github.com` (slowly), `docker.io` for a small image, and HTTP Debian
+paths for individual files.
 
 ## 1. Docker engine
 
@@ -85,7 +86,12 @@ So `docker.io` itself is reachable from here and the mirror is not needed for th
 base image; it is a fallback that yields the same content, which is why the
 Dockerfile pins the digest and leaves the mirror to the caller.
 
-@@UBUNTU_PULL@@
+A large base image through a mirror is a different story. `docker pull
+docker.1ms.run/library/ubuntu:24.04` was started and stopped after **4.5 minutes**
+without completing, and `docker images` shows no `ubuntu` entry — the transfer had
+not finished when the probe's time budget ran out. That is consistent with the
+15–17 KB/s seen on every other large transfer here; it is not evidence that the
+mirror is broken. The small image (113 MB) took 72 s on `docker.io` itself.
 
 One dead end worth recording: the `# syntax=docker/dockerfile:1` directive makes
 BuildKit fetch a 15.19 MB frontend image from `docker.io` before the first
@@ -157,6 +163,54 @@ status=200 OK type=application/x-gzip len=null
 FAILED after 2103549 bytes (120.0s): AbortError "This operation was aborted"
 ```
 
+### 4b. The direct routes are not the only routes
+
+Same file, same 30 s budget, same machine, five routes. This is the measurement
+that changed the conclusion of this probe:
+
+| Route | Rate | Bytes in 30 s | Complete |
+| --- | --- | --- | --- |
+| `codeload.github.com` (baseline) | **25,518 B/s** | 765,985 | no |
+| `ghproxy.net/…` | 0 | 0 | `ETIMEDOUT` after 1.0 s |
+| `gh-proxy.com/…` | **224,488 B/s** | 6,736,438 | no |
+| `ghfast.top/…` | **277,359 B/s** | 8,321,061 | no |
+| `mirror.ghproxy.com/…` | 0 | 0 | `ETIMEDOUT` after 0.8 s |
+
+The two working proxies are ~9–11× the direct rate, and the real download did better
+than the 30 s probe predicted — probes pay connection setup, a steady stream does
+not:
+
+| Measurement | Value |
+| --- | --- |
+| URL | `https://ghfast.top/https://github.com/Project-Silicium/Mu-Silicium/archive/refs/heads/main.tar.gz` |
+| Result | **69,255,992 bytes (66.0 MiB) in 82.7 s = 818 KB/s**, one attempt, no resume needed |
+| SHA-256 | `5ad6e34ef99ceb944b884e2e81c34fd6c59f89ffd7d9c86b77075df1a1157faf` |
+| gzip magic | `1f 8b` ✓ |
+| `tar -tzf` | exit 0, **3,269 entries** in 0.4 s — a complete archive, not a truncated one |
+| Contents check | `BootShim/`, `Platforms/` with the same 12 vendor directories, `Mu_Basecore/` and `Binaries/` present but **empty** (submodules, as expected) |
+| `Platforms/Oppo` | **0 entries** — the API claim in `uefi/README.md` re-confirmed from the archive itself |
+
+So the source fetch is **solved**: 66 MiB in 83 s, saved to `uefi/.cache/` (covered
+by the repo's existing `.cache/` ignore pattern, so the tarball cannot be
+committed). The submodules are a separate, still-unmeasured cost: `Mu_Basecore`,
+`Common/Mu`, `Binaries`, `Silicium-ACPI` and OpenSSL are empty directories here.
+Their sizes could not be read because `api.github.com` returned **403** by then —
+the unauthenticated limit is 60 requests/hour and this probe used all 60
+(`/rate_limit` → `{"limit":60,"remaining":0,"used":60}`). That is a finding in
+itself: enumerating a tree this way exhausts the quota, so pins should be read once
+and recorded, not re-queried.
+
+Two more routes checked, both dead ends worth recording:
+
+| Route | Result |
+| --- | --- |
+| TUNA `github-release/Project-Silicium/Mu-Silicium/` | **404** — the project is not among the mirrored repositories |
+| Gitee `mirrors_tianocore/edk2` | repo exists, but `/repository/archive/*.tar.gz|.zip` returns **`text/html`**, 45,461 / 45,446 bytes — an HTML page, not an archive. Gitee's search API for `Mu-Silicium` returns `[]`, so there is no verified mirror of the firmware tree there either |
+
+No CAPTCHA or login wall was worked around to reach that Gitee result; the archive
+endpoint simply does not serve an archive to an anonymous client, so the route is
+recorded as unusable.
+
 ## 5. Network from inside a container
 
 This is the finding that decides the Dockerfile's shape.
@@ -189,7 +243,30 @@ firmware. It pins `debian:bookworm-slim` by the digest measured in §2, symlinks
 `clang`, `lld-link`, `llvm-lib`, `llvm-rc` into `CLANG_BIN` (EDK II looks for those
 exact names), and fails loudly if any is missing.
 
-<!-- BUILD-RESULT -->
+**Result: not verified — the build did not finish, and no image was produced.**
+
+`docker build` reached the first `RUN` (the `apt-get update && apt-get install`
+layer) and was still inside it when stopped after about **15 minutes**; there is no
+`unixnu-uefi-toolchain` tag in `docker images`. Nothing failed loudly: no compiler
+error, no Dockerfile syntax error, no missing package came back. It simply did not
+get far enough to say anything, and stopping was the only way to avoid reporting a
+hang as a result.
+
+Why, measured separately rather than guessed:
+
+- Inside a container, a 90 s-budgeted `apt-get update` against an HTTP mirror did
+  not finish: `Get:3 … bookworm/main amd64 Packages [8790 kB]` was still in flight,
+  `apt_rc=124` (timeout).
+- Every large transfer on this host runs at 15–17 KB/s (see §4). The toolchain is
+  `clang-16` + `lld-16` + `llvm-16` + `llvm-16-tools` and their dependencies — well
+  over 100 MB of packages.
+
+So the honest statement is: **the Dockerfile is unverified on this host.** What it
+would prove when it can run is listed in its own comment block — the four toolchain
+names EDK II looks for in `CLANG_BIN`, plus `python3`, `make`, `gcc`, `uuid-dev`.
+Whether `clang-16`/`lld-16` from Debian 12 satisfy EDK II's "matching Clang and LLD
+releases" requirement is **not** established by anything measured here, and should
+not be assumed when someone eventually gets the image to build.
 
 ## Not attempted, and why
 

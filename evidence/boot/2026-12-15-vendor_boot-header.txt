@@ -19,6 +19,7 @@ $ adb shell "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=1 skip=2064 count=
 #  12  page_size             0x1000 = 4096
 #  16  kernel_addr           0x00008000        <- v4 已废弃字段，不是 load_base
 #  20  ramdisk_addr          0x01000000
+#  20  vendor_ramdisk_size   0x011EEDF5 = 18804213 = 17.933 MiB（占 4591 页；旧稿写 18803701，抄错）
 #  24  cmdline[2048]         以 "video=vfb:640x400,bpp=32,memsize=307…" 开头
 # 2096  header_size           0x850 = 2128      <- AOSP v4 结构 2124，出厂头多 4 字节
 # 2100  dtb_size              0x00743CC8 = 7617736
@@ -31,7 +32,7 @@ $ adb shell "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=1 skip=2064 count=
 # 注意：按 AOSP v4 结构体算，cmdline 之后到头的末尾是 2124 字节，本机 header_size 是 2128，
 # 所以上面的偏移是实测出来的自洽读法（dtb_size 与下述扫描结果对得上，证明读法没错）。
 
-# DTB 区起始偏移 = 4096 + ceil(18803701/4096)*4096 = 18808832
+# DTB 区起始偏移 = 4096 + ceil(18804213/4096)*4096 = 4096 + 4591*4096 = 18808832
 $ adb shell "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=4096 skip=4592 count=1 2>/dev/null | od -An -tx1 -N 40'"
  d0 0d fe ed 00 07 45 96 00 00 00 38 00 06 a8 50
  00 00 00 28 00 00 00 11 00 00 00 10 00 00 00 00

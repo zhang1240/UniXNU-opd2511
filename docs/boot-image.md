@@ -22,12 +22,12 @@
 | 字段 | 偏移 | 值 | 含义 |
 | --- | --- | --- | --- |
 | magic | 0 | `ANDROID!` | 对 |
-| kernel_size | 8 | `0x02753A00` = 41171456 = **39.26 MiB** | kernel 字段现有内容 |
+| kernel_size | 8 | `0x02753A00` = **41 236 992 B = 39.327 MiB** | boot_b 的 kernel 字段（boot_a 是 `0x02826A00` = 42 101 248，两槽不同） |
 | ramdisk_size | 12 | `0` | 本机 boot 里没有 ramdisk |
 | os_version | 16 | `0` | 未编码版本号 |
 | header_size | 20 | `0x630` = 1584 | **v4 头** |
 | header_version | 40 | `4` | **header v4**，不是 v3 |
-| signature_size | 44 | `0` | v4 但没带签名段 |
+| signature_size | 1580 | `0` | v4 把签名长度放在 cmdline[1536] 之后（44 + 1536），不是紧接 header_version |
 
 结论：
 
@@ -70,14 +70,14 @@ boot 分区 96 MiB，卷要内嵌到 kernel 字段，所以分母是分区而不
 | page_size | `4096` | 后续偏移都按 4 KiB 对齐 |
 | kernel_addr | `0x00008000` | v4 里已废弃，见第 4 节 |
 | ramdisk_addr | `0x01000000` | |
-| vendor_ramdisk_size | `0x011EEDF5` = 18803701 = **17.93 MiB** | |
+| vendor_ramdisk_size | `0x011EEDF5` = **18 804 213 = 17.933 MiB** | |
 | header_size | `0x850` = 2128 | AOSP v4 结构是 2124，出厂头多了 4 字节，按 header_size 取 |
 | dtb_size | `0x743CC8` = **7617736** | 下面用扫描证明 |
 | dtb_addr | `0x01F00000` | |
 | vendor ramdisk table | 1 entry × 108 B | |
 | bootconfig_size | `270` | |
 
-DTB 区起始偏移 = `4096 + ceil(18803701 / 4096) × 4096` = **18808832**。从那里扫 `d0 0d fe ed`：
+DTB 区起始偏移 = `4096 + ceil(18804213 / 4096) × 4096` = **18808832**。从那里扫 `d0 0d fe ed`：
 
 **14 个 FDT，首尾相接，长度合计 7617736 字节 —— 与头里的 `dtb_size` 一字节不差。**
 
@@ -100,7 +100,8 @@ DTB 区起始偏移 = `4096 + ceil(18803701 / 4096) × 4096` = **18808832**。�
 
 `dtbo_b` 头：magic `0xd7b7ab1e`，total_size `0x00B8616A` = 12083562，header_size 32，
 entry_size 32，**entry_count = 10**，entry 表从偏移 32 开始、第一条 overlay 在偏移 `0x160`，
-每条约 1.44 MiB，首尾相接直到 total_size。
+10 条 entry 大小不均：**8 条约 1.38–1.45 MiB，另 2 条（第 6、第 8）只有约 0.24 MiB**（244 783 B / 248 225 B，看着像板级专属 overlay），
+平均 1.152 MiB。10 条 size 合计 12 083 210 B，加上 352 B 头 = 12 083 562 = 头里的 `total_size`，首尾相接。
 
 所以之前争的「14 个 DT」和「26 号设备树」是两个不同来源的数字：
 

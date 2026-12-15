@@ -67,16 +67,17 @@
 | --- | --- | --- |
 | 逻辑块大小 | **4096 B**（本文所有 LBA 都是 4 KiB 扇区） | `cat /sys/class/block/sda/queue/logical_block_size` |
 | 磁盘（`sda`，LUN0 用户数据盘） | 124,444,672 LBA × 4096 B = 509,725,376,512 B = **474.72 GiB** | `cat /sys/class/block/sda/size`（**注意：sysfs 的 size/start 是 512 B 单位**，要换算） |
-| GPT | header LBA 1、entry array LBA 2、`first_usable=6`、`last_usable=124,444,666`、`backup_lba=124,444,671`、32 个条目 × 128 B、header CRC32 `0x7f25e0e2` | `dd if=/dev/block/sda bs=4096 skip=1 count=1 \| od -An -tx1` |
+| GPT | header LBA 1、entry array LBA 2、`first_usable=6`、`last_usable=124,444,666`、`backup_lba=124,444,671`、32 个条目 × 128 B、header CRC32 `0x7f25e0e2`；备份侧 header LBA 124,444,671（`entry_lba=124,444,667`、CRC32 `0x99b4ff1d`） | `dd if=/dev/block/sda bs=4096 skip=1 count=1 \| od -An -tx1` |
 | `userdata` | LBA **4,444,908–124,444,666**（119,999,759 LBA）= 491,519,012,864 B = **457.76 GiB** | `cat /sys/class/block/sda15/start` /`/size`（512 B 单位：35,559,264 / 959,998,072） |
 | 槽位 | `_b`（Android 跑在 B 槽） | `getprop ro.boot.slot_suffix` |
 | 引导状态 | `orange` / `flash.locked=0` / `dynamic_partitions=true` | `getprop ro.boot.verifiedbootstate` 等 |
 
 > [!IMPORTANT]
 > `userdata` 的最后一个 LBA 是 **124,444,666**，而 GPT 头自己写着 `last_usable=124,444,666`——两者一模一样。
-> 所以「从 `userdata` 尾部切一块」**不需要移动磁盘尾部的备份 GPT**（entry array 在 LBA 124,444,670、header 在 124,444,671，
-> 都在 `last_usable` 之后）；新分区的结束 LBA 就用 124,444,666，GPT 结构一个字节不动。
-> 另外这张表有 32 个条目、`sda` 上只用了 15 个，加一个分区也不需要重排条目。
+> 所以「从 `userdata` 尾部切一块」**不需要移动磁盘尾部的备份 GPT**：备份 entry array 在 LBA **124,444,667**、header 在
+> LBA **124,444,671**（668–670 是零填充），两者都在 `last_usable` 之后；新分区的结束 LBA 就用 124,444,666，GPT 结构一个字节不动。
+> 另外这张表有 32 个条目、`sda` 上只用了 15 个（`sgdisk --print` 自己写着 `Partition table holds up to 32 entries`），
+> 加一个分区不需要重排条目；`Total free space is 0 sectors` 也证实尾部没有空档可以白拿。
 
 ### 2.2 `sda` 上的分区（`blockdev --getsize64`，单位 B）
 
@@ -166,7 +167,8 @@ Filesystem       Size Used Avail Use% Mounted on
 | 上限 | — | 最多能让出 **314 GiB**（当前空闲量） | `df` 实测 |
 | 下限 | — | Android 侧至少留 **16 GiB** | 引自同类项目（§7），不是本机实测 |
 
-64 GiB 的理由：macOS 的只读系统卷 + 数据卷在 32 GiB 上下，Linux 发行版 16–24 GiB 够用，留一倍余量方便升级时换镜像；
+64 GiB 的理由：**继承经验，不是本机实测**——常见 macOS 移植里只读系统卷 + 数据卷在 32 GiB 上下，Linux 发行版 16–24 GiB 够用
+（这两个数字本文没有来源，只能当经验参考）；留一倍余量方便升级时换镜像，
 同时不至于把 Android 挤到「天天清理缓存」的程度。**这是设计选择，不是实测结论**，可以改。
 
 **容量口径是个区间，不是单点。** 本机 `df` 给的是 458G / 144G / 314G（32%）；用户报的「约 175 GB 已用」
@@ -192,6 +194,9 @@ Filesystem       Size Used Avail Use% Mounted on
 能测的只有「分区能切多大」；「装得下多少」要等一个真实镜像出来。
 所以 A/B/C 里的 32/64/150 GiB 是**规划值**，不是「够用」的结论——先按 A 切，长期不够了再扩
 （扩分区比缩分区容易得多，代价依然是数据）。
+
+对齐说明：本机 `sgdisk --print` 写的是 `Partitions will be aligned on 2-sector boundaries`（8 KiB），
+所以方案里的 1 MiB（256 LBA）对齐**是我自己的选择**（flash 友好），不是设备要求。
 
 ### 3.2 为什么是真实分区，而不是 `userdata` 上的一个镜像文件
 
@@ -279,7 +284,8 @@ UEFI 顶替，就回不去了；所以要么 UEFI 能 chainload 原厂固件，�
 - **备份清单**（文件级，不是镜像级）：
   1. `/data` 里你需要的东西（`adb pull`，或系统自带的云备份）；
   2. `boot_a`、`vendor_boot_a`、`dtbo_a`、`init_boot_a` 的原厂镜像（`adb shell "su -c 'dd if=/dev/block/by-name/boot_a …'"` 到 `/sdcard`，再 `adb pull`）；
-  3. GPT 全表：`sgdisk --backup` 需要 host 端接 USB（fastboot 下没有这个原语），至少用 `sgdisk -p` 存一份文本；
+  3. GPT 全表：`sgdisk` 本机就有（`/system/bin/sgdisk` **1.0.9.2，只认长选项**：`--print` / `--backup=…` 可用，`-p`/`-i`/`-v` 报 invalid option），
+    备份文件写 `/sdcard` 再 `adb pull`；顺手存一份 `sgdisk --print /dev/block/sda` 的文本；
   4. `persist`、`frp`、`keystore`、`metadata` **不要**试图自己备份/恢复：它们和 TEE、恢复出厂保护绑定，
      从镜像恢复可能直接触发校验失败。它们保持原样，是本方案的一部分。
 - **不要指望 raw `userdata` 镜像能恢复**：FBE 的密钥在 `metadata` + TEE 里，一次写入失败后密钥状态就可能对不上。
@@ -305,7 +311,7 @@ UEFI 顶替，就回不去了；所以要么 UEFI 能 chainload 原厂固件，�
 | 回 Android | 菜单里选，或 `fastboot set_active b` + `fastboot reboot`（本机 ABL 是否响应 `set_active` 未验证） |
 | 重刷 `boot_a` 的原厂镜像 | `fastboot flash boot_a boot_a.img`（备份见 §6.1） |
 | 清 `userdata` 重来 | `fastboot erase userdata`（会重新走一次首次开机加密初始化） |
-| 重写分区表 | `sgdisk` 本机就有（`/system/bin/sgdisk`，实测）；但改表必须在 `userdata` **未挂载**时做，所以要么在 recovery / 另一个系统里跑，要么接电脑 |
+| 重写分区表 | `sgdisk` 本机就有（`/system/bin/sgdisk`，实测，只认长选项：`--print`/`--new`/`--delete`/`--backup`）；但改表必须在 `userdata` **未挂载**时做，所以要么在 recovery / 另一个系统里跑，要么接电脑 |
 | 解密/救回旧 `userdata` | **没有**。恢复出厂一次，数据就没了 |
 
 - `fastboot` 能救的范围到此为止：它不能移 GPT（那要用 `sgdisk`）、不能解密、不能恢复 `persist`/`keystore`。
@@ -358,7 +364,7 @@ root 能用 `dd` 拿走的是**文件（blob）**。KeyMint 的密钥按接口�
 | 缩分区后 | `blockdev --getsize64 /dev/block/by-name/userdata` | 491,519,012,864 B（目标 422,799,556,608 B） |
 | 改表后 | `metadata` 起始 LBA 不变 | 4 KiB LBA **33,352**（512 B 单位 266,816） |
 | 改表后 | GPT 的 `last_usable` / `backup_lba` / 条目数不变 | 124,444,666 / 124,444,671 / 32 |
-| 改表后 | GPT 主区、备区的 sha256（**必然变**，用来确认只变了该变的部分） | 主 `1c581bca…`（LBA 0–5）、备 `29781fc2…`（LBA 124,444,667–124,444,671） |
+| 改表后 | GPT 主区、备区的 sha256（**必然变**，用来确认只变了该变的部分） | 主 `1c581bca…`（LBA 0–5）、备 `29781fc2…`（LBA 124,444,667–124,444,671 = entry array + 零填充 + header） |
 | 启动后 | `ro.crypto.state` 仍是 `encrypted`；`df -h /data` 容量变小但仍能挂载；`/data/misc/vold` 与 `/metadata/vold/metadata_encryption` 仍在 | 现在：`encrypted`、458G / 144G / 314G |
 
 **（5）失效面。** 本机 `ro.boot.verifiedbootstate=orange`、`ro.boot.flash.locked=0`（实测）：解锁状态下 KeyMint 处于
@@ -371,7 +377,7 @@ root 能用 `dd` 拿走的是**文件（blob）**。KeyMint 的密钥按接口�
 | 东西 | 为什么救不回 | 本机能查到的 |
 | --- | --- | --- |
 | 应用私有数据（`/data/data/*`、数据库、登录态） | 非 root 的 `adb backup` 已被弃用/阉割；要完整拿得靠 root-aware 工具，而 root 的完整性在重分区后本身不保证 | — |
-| 应用的 keystore 别名（银行/支付类 app 的设备锁） | 别名存在 **`userdata` 里**且绑 TEE：擦除后别名没了， app 只能重新绑定/重新登录 | `/data/misc/keystore` 里是 `persistent.sqlite` / `timestamp` / `vpnprofilestore.sqlite`；`user_0` 条目数 **0**（实测） |
+| 应用的 keystore 别名（银行/支付类 app 的设备锁） | 别名存在 **`userdata` 里**且绑 TEE：擦除后别名没了， app 只能重新绑定/重新登录 | `/data/misc/keystore` 里只有 `persistent.sqlite` / `timestamp` / `vpnprofilestore.sqlite`；`user_0` 在本机**不存在**（`ls` → `No such file or directory`），即还没有用户 keystore 条目 |
 | DRM / 认证状态 | Widevine 的 device-provisioned 凭据在 TEE，恢复出厂时重签，它不是文件 | DRM 服务在跑（`init.svc.mediadrm=running`）；`dumpsys media.drm` 服务不存在，等级**查不到** |
 | 已下载的离线 DRM 内容 | 与上一条绑定（换机/重置就要重下） | — |
 
@@ -470,6 +476,27 @@ $ adb shell "su -c 'dd if=/dev/block/sda bs=4096 count=6 2>/dev/null | sha256sum
 $ adb shell "su -c 'dd if=/dev/block/sda bs=4096 skip=124444667 count=5 2>/dev/null | sha256sum'"
 29781fc22ade49c3c634a1fcda6a44266943ee81be944f610cb5ca536045192f  -   # 备 GPT：LBA 124,444,667–124,444,671
 
+$ adb shell "su -c 'dd if=/dev/block/sda bs=4096 skip=124444671 count=1 2>/dev/null | od -An -tx1 -N96'"
+ 45 46 49 20 50 41 52 54 …        # "EFI PART"
+# 备份 header 解出的字段（小端）：
+#   current_lba   = 124444671    backup_lba  = 1
+#   first_usable  = 6            last_usable = 124444666
+#   entry_lba     = 124444667    num_entries = 32     entry_size = 128
+#   header CRC32  = 0x99b4ff1d
+# 注意 entry_lba 是 124444667，不是“backup_lba − 1”推出来的 124444670：后者实测全零。
+
+$ adb shell "su -c 'dd if=/dev/block/sda bs=4096 skip=124444667 count=1 2>/dev/null | od -An -tx1 -N16'"
+ 42 e7 86 2c 5e 74 dd 4f bf d8 b6 a7 ac 63 87 72   # 备份 entry array 的第一个条目（= sda1 `ssd` 的 type GUID）
+
+$ adb shell "su -c 'sgdisk --print /dev/block/sda'" | head -7
+Disk /dev/block/sda: 124444672 sectors, 474.7 GiB
+Sector size (logical/physical): 4096/4096 bytes
+Partition table holds up to 32 entries
+First usable sector is 6, last usable sector is 124444666
+Partitions will be aligned on 2-sector boundaries
+Total free space is 0 sectors (0 bytes)
+# 本机 sgdisk 是 1.0.9.2，**只认长选项**：`-p` / `-i` / `-v` 都报 invalid option，`--print` 可用。
+
 $ adb shell "su -c 'cat /sys/class/block/sda10/start'"        # metadata 起点，512 B 单位
 266816                                                        # = 4 KiB LBA 33,352
 $ adb shell "su -c 'ls /data/misc/vold /metadata/vold/metadata_encryption /data/unencrypted'"
@@ -498,7 +525,9 @@ Usage: resize.f2fs [options] device
 推导（算术，可用上面的数字复算）：
 
 - `userdata` 终点（4 KiB LBA）= (35,559,264 × 512 + 491,519,012,864) / 4096 − 1 = **124,444,666** = GPT 的 `last_usable`。
-- 备份 GPT：entry array 在 LBA 124,444,670、header 在 124,444,671（`backup_lba` 字段）。
+- 备份 GPT：header 在 LBA 124,444,671（`current_lba=124444671`、`backup_lba=1`、CRC32 `0x99b4ff1d`），它自己写着
+  `partition_entry_lba=124,444,667`，所以 entry array 在 124,444,667，668–670 是零填充。
+  不要套公式推成 124,444,670：那一个扇区实测是全零。`sgdisk --print` 也印证 `Total free space is 0 sectors`。
 - `super` 已分配 = 16,055,619,584 B（22 个逻辑卷）；`super` 容量 = 16,626,221,056 B → 余 **570,601,472 B（544.2 MiB）**。
 - `*-cow` 合计 = 4,329,672,704 B（4.032 GiB）；非快照 17 个卷合计 11,725,946,880 B（10.921 GiB）。
 - 建议切分：新分区 = 124,444,666 − 107,667,456 + 1 = 16,777,211 LBA × 4096 = 68,719,456,256 B = **63.99998 GiB**
