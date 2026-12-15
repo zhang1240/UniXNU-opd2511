@@ -5,6 +5,8 @@ build/
 *.img
 *.fd
 *.macho
+*.tar.gz
+*.tgz
 
 # python
 __pycache__/

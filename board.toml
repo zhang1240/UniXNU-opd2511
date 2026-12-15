@@ -117,10 +117,13 @@ MEMORY_PROTECTION = "TRUE"
 SHIP_MODE = "FALSE"
 BUILDID_STRING = "opd2511-unixnu-20261215"
 
-# 键 -> 溯源等级。只有“值有出处、但真机未验证”的键才需要在这里挂号；
+# 键 -> 溯源等级。只有“值有出处、但真机未验证”的窗口，或“由实测上限推导的构建参数”才需要挂号；
 # 其余键的出处见 docs/device.md 的「已实测」表。tests/test_provenance.py 要求
-# 这里的非「实测」条目与 docs/device.md 的「待测」表逐行对得上。
+# 这里的「实测窗口」条目与 docs/device.md 的「待测」表逐行对得上。
 [provenance]
 "bootimg.load_base" = "实测窗口，硬件未验证"
 "payload.dram_size" = "实测窗口，硬件未验证"
 "payload.adt.owned_memory_size" = "实测窗口，硬件未验证"
+# 卷大小不是测出来的：它 = boot 分区 100663296 B − 头/签名/安全页 3×4096 = 100651008 B (95.988 MiB) 后取整。
+# 标签叫「构建参数，非实测」，免得下一个人把它当实测值去对硬件。
+"payload.size_mib" = "构建参数，非实测"

@@ -1,0 +1,169 @@
+# Build SILICIUM_UEFI.fd for opd2511 on a GitHub runner.
+#
+# WHY THIS FILE EXISTS: this host can fetch the source (measured, see probe.md) but
+# cannot install an EDK II toolchain — `apt-get update` inside a container never
+# completes here (update_rc=124 after 200 s, then "E: Unable to locate package
+# python3"). A GitHub runner has the opposite problem: fast network and working apt.
+# So the compile step belongs here, not on the workstation.
+#
+# WHERE THE COMMANDS COME FROM — not invented:
+#   * `./unixnu defconfig` + `./unixnu build firmware --uefi <Mu-Silicium>`:
+#     UniXNU's own docs/porting/uefi-firmware.md ("Build").
+#   * Mu-Silicium's bootstrap: `./setup_env.sh -p apt` and
+#     `python3 build_uefi.py -d <codename>` — Mu-Silicium/Building.md.
+#   * runner image + apt bootstrap shape: Mu-Silicium/.github/workflows/active_devices.yml
+#     (`runs-on: ubuntu-24.04`, `bash ./setup_env.sh -p apt`).
+#
+# THIS WORKFLOW HAS NEVER BEEN RUN. It is a proposal written from those files; treat
+# the first run as a debugging session, not as verification.
+#
+# Nothing here claims the firmware boots. A .fd artifact is a build product, not a
+# hardware result.
+
+name: build uefi (opd2511)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'uefi/**'
+
+env:
+  # Pinned, not floating. Same commit uefi/README.md and probe.md name.
+  MU_SILICIUM_REPO: Project-Silicium/Mu-Silicium
+  MU_SILICIUM_SHA: 08427148f2f344615b0106922aefdfaea6f1269c
+  UNIXNU_REPO: UniXNU/UniXNU
+  DEVICE_REPO: zhang1240/UniXNU-opd2511
+  # The device repo is checked out at its default branch on purpose. No device SHA
+  # is pinned here: the commit that was current when this file was written is the
+  # one being rewritten out of the device repo's history, and a workflow must not be
+  # the place a purged SHA survives. The upstream device RECORD carries the pinned
+  # revision at submission time; the workflow follows `main`.
+  DEVICE_REF: main
+  # Upstream's own entry point for one device (Mu-Silicium/Building.md).
+  DEVICE_CODENAME: opd2511
+
+jobs:
+  # Cheap, runs today: tells you whether the package exists before burning an hour
+  # of runner time on a build that cannot produce anything.
+  check-package:
+    runs-on: ubuntu-24.04
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - name: Check out Mu-Silicium at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.MU_SILICIUM_REPO }}
+          ref: ${{ env.MU_SILICIUM_SHA }}
+          path: Mu-Silicium
+
+      - name: Is opd2511Pkg in this tree?
+        id: check
+        run: |
+          set -eu
+          dsc="Mu-Silicium/Platforms/Oppo/opd2511Pkg/opd2511.dsc"
+          if [ -f "$dsc" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "found $dsc"
+            {
+              echo "### opd2511Pkg: present"
+              echo "Building \`$dsc\` from Mu-Silicium @ $(cd Mu-Silicium && git rev-parse --short HEAD)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Platforms/Oppo/opd2511Pkg/opd2511.dsc is not in Mu-Silicium @ 0842714 — nothing to build yet. See uefi/README.md section 5."
+            # A skipped job looks green at a glance. Say it in the run summary, in
+            # words, so nobody reads this run as a passing build.
+            {
+              echo "### opd2511Pkg: NOT PRESENT — no firmware was built"
+              echo
+              echo "Mu-Silicium @ $(cd Mu-Silicium && git rev-parse --short HEAD) has no"
+              echo "\`Platforms/Oppo/opd2511Pkg/opd2511.dsc\`, so the build job was skipped."
+              echo "This run proves nothing about the firmware; it is a negative result."
+              echo
+              echo "Vendors present at that commit: $(ls -1 Mu-Silicium/Platforms | tr '\n' ' ')"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Report what the tree does contain
+        run: |
+          set -eu
+          echo "Platforms/ vendors at this commit:"
+          ls -1 Mu-Silicium/Platforms
+          echo
+          echo "SHA the artifact name will carry:"
+          (cd Mu-Silicium && git rev-parse HEAD)
+
+  # The real build. Skipped until the package exists — a skipped job is an honest
+  # signal, a red job with "file not found" is noise.
+  build-firmware:
+    needs: check-package
+    if: needs.check-package.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out UniXNU (build driver)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UNIXNU_REPO }}
+          path: UniXNU
+          submodules: recursive
+
+      - name: Check out the device repo (board.toml, defconfig)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DEVICE_REPO }}
+          ref: ${{ env.DEVICE_REF }}
+          path: UniXNU-opd2511
+
+      - name: Check out Mu-Silicium at the pinned commit, submodules included
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.MU_SILICIUM_REPO }}
+          ref: ${{ env.MU_SILICIUM_SHA }}
+          path: Mu-Silicium
+          submodules: recursive
+
+      - name: Install EDK II prerequisites
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential uuid-dev nasm python3 python3-venv python3-pip \
+            clang llvm lld git curl ca-certificates
+          # Mu-Silicium's own bootstrap; redundant with the list above, kept because
+          # it is the supported path. Drop it if it fights the runner image.
+          (cd Mu-Silicium && bash ./setup_env.sh -p apt)
+
+      - name: Build the firmware volume
+        run: |
+          set -eu
+          cd UniXNU
+          ./unixnu defconfig "${DEVICE_CODENAME}_defconfig" -D ../UniXNU-opd2511
+          ./unixnu build firmware --uefi ../Mu-Silicium
+
+      - name: Locate the FD and record its identity
+        id: fd
+        run: |
+          set -eu
+          fd=$(find . -path '*opd2511Pkg*' -name 'SILICIUM_UEFI.fd' | head -1)
+          if [ -z "$fd" ]; then
+            echo "::error::build finished but no SILICIUM_UEFI.fd was found; check [firmware].fd in board.toml"
+            exit 1
+          fi
+          sha=$(cd Mu-Silicium && git rev-parse HEAD)
+          echo "path=$fd" >> "$GITHUB_OUTPUT"
+          echo "mu_silicium=$sha" >> "$GITHUB_OUTPUT"
+          ls -l "$fd"
+          sha256sum "$fd"
+
+      - name: Upload the firmware volume
+        uses: actions/upload-artifact@v4
+        with:
+          # The pinned SHA is in the name so two builds cannot be confused even if
+          # the pin is moved later.
+          name: SILICIUM_UEFI-opd2511-${{ steps.fd.outputs.mu_silicium }}
+          path: ${{ steps.fd.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
 """文档里每个数字要么有来源，要么明确标成待测/待验证。
 
 这个测试针对一个很具体的失败模式：过几周回来看 "dram_size = 0x6E00000"，
@@ -22,7 +23,8 @@ EVIDENCE_DIR = ROOT / "evidence"
 
 MEASURED_STATUS = {"实测", "继承待验"}
 WINDOW_TAG = "实测窗口，硬件未验证"
-PROVENANCE_VALUES = {"实测", "待测", WINDOW_TAG}
+BUILD_TAG = "构建参数，非实测"
+PROVENANCE_VALUES = {"实测", "待测", WINDOW_TAG, BUILD_TAG}
 
 
 def rows(section_title: str) -> list[list[str]]:
@@ -120,6 +122,9 @@ def test_provenance_tags_are_known_values():
     for key, value in provenance().items():
         assert value in PROVENANCE_VALUES, f"[provenance] {key} = {value!r} 不是合法等级"
     assert provenance(), "[provenance] 不能为空 —— 否则这份文档就没有机器可读的溯源了"
+    assert any(v == BUILD_TAG for v in provenance().values()), (
+        "payload.size_mib 这类推导出来的构建参数必须单独挂号，不能混进实测"
+    )
 
 
 def test_gic_and_timebase_are_measured_not_inherited():

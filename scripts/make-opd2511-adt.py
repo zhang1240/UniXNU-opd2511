@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause-Patent
 """opd2511 ADT 输入生成器。
 
 这个脚本**不**直接产出 Apple Device Tree 二进制。ADT 的编码由上游 `unixnu` 工具链负责，

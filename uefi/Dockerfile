@@ -1,8 +1,7 @@
-# syntax=docker/dockerfile:1
 #
 # EDK II / Mu-Silicium toolchain for the opd2511 UniXNU UEFI port.
 #
-# Deliberately no `# syntax=docker/dockerfile:1` line: that directive makes
+# Deliberately no `syntax` directive at the top of this file: that directive makes
 # BuildKit fetch a 15.19 MB frontend image from docker.io on every build, and on
 # this host it died at 11.53/15.19 MB with "error reading from server: EOF"
 # (probe.md). Nothing here needs a newer frontend than the built-in one.

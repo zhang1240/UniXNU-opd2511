@@ -14,7 +14,7 @@ bring-up（移植初期）。下表每个值都是用 `adb` 从原厂 Android �
 | 平台 | `canoe` |
 | SoC | `SM8850P` |
 | GPU | Adreno 840 |
-| 内存 | 16 GB（MemTotal 15792500 kB） |
+| 内存 | 16 GB 级（MemTotal 15,792,500 kB ≈ 15.1 GiB） |
 | 屏幕 | 2400 × 3392，420 dpi |
 | 出厂系统 | Android 16 / ColorOS 16，`OPD2511_16.0.9.401(CN01)` |
 | 引导状态 | 已解锁（`ro.boot.verifiedbootstate=orange`） |
@@ -43,5 +43,3 @@ payload 的内存窗口是量出来的布局、尚未在硬件上验证，它和
 
 本机是 `OPD2511`，不是其他公开 OPPO 平板移植所针对的 `OPD2413`：板不同，面板与触控
 硬件也不同。平台层的做法可以搬，板级的值不能搬。
-
-在设备仓库补齐并校验 [porting.toml](/zh/porting/records)，随后生成各部分的适配记录。

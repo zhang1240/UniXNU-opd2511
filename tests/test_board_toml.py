@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
 """board.toml 的结构、占位符与“值能被证据算术复现”的约束。
 
 这里不检查“值对不对”（那要真机），只检查“写错会立刻炸”和“值凭空改会立刻发现”的东西：
@@ -20,6 +21,7 @@ DOC = ROOT / "docs" / "device.md"
 TODO_MARK = "TODO(measure)"
 HEX_RE = re.compile(r"^0x[0-9A-Fa-f]{1,16}$")
 WINDOW_TAG = "实测窗口，硬件未验证"
+BUILD_TAG = "构建参数，非实测"
 
 REQUIRED = {
     "board": ["name", "soc", "description", "kit"],
@@ -252,12 +254,22 @@ def test_window_keys_are_tagged_not_called_measured():
     missing = windows - set(provenance)
     assert not missing, f"[provenance] does not tag {sorted(missing)}"
     for key, value in provenance.items():
-        assert value in {"实测", "待测", WINDOW_TAG}, f"{key} has unknown provenance {value!r}"
+        assert value in {"实测", "待测", WINDOW_TAG, BUILD_TAG}, f"{key} has unknown provenance {value!r}"
         assert key.split(".")[-1] in dig(load(), ".".join(key.split(".")[:-1])), (
             f"[provenance] names {key}, which does not exist in board.toml"
         )
     for key in windows:
         assert provenance[key] == WINDOW_TAG, f"{key} must be tagged {WINDOW_TAG}, got {provenance[key]!r}"
+
+
+def test_build_parameters_are_not_labelled_measured():
+    """卷大小是推导出来的构建参数，不能和实测窗口混为一谈。"""
+    provenance = load()["provenance"]
+    assert provenance.get("payload.size_mib") == BUILD_TAG, (
+        f"payload.size_mib must be tagged {BUILD_TAG}, got {provenance.get('payload.size_mib')!r}"
+    )
+    doc = DOC.read_text(encoding="utf-8")
+    assert "打包参数" in doc, "docs/device.md must say the volume size is a build parameter"
 
 
 # --- 值能被证据复现 ---------------------------------------------------------

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause-Patent
 """零依赖测试运行器：发现 tests/test_*.py，执行其中 test_* 函数。
 
     python tests/run_tests.py

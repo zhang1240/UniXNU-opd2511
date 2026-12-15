@@ -89,42 +89,67 @@ stale if a value is corrected there.
 
 ---
 
+## How the upstream claims in this file were checked
+
+`git clone` and `raw.githubusercontent.com` do not work from the submitter's host
+(TLS interception: `schannel: the revocation status is unknown` / `ETIMEDOUT`), but
+`api.github.com` does. Everything this PR asserts about upstream file contents was
+read through that API, not recalled:
+
+| File | Commit | Used for |
+| --- | --- | --- |
+| `devices.toml` | `9f6cb2d0` | the field set and the order fields appear in |
+| `components.toml` | `5d9b8f8f` | the four component names exist and have areas |
+| `docs/devices/amethyst.md` | `e736bf7f` | the `missing`-state stub wording copied into these pages |
+| `docs/zh/devices/amethyst.md` | `d858e052` | the zh stub wording |
+| `docs/.vitepress/config.mts` | `7ac86336` | that the sidebar is generated from the device catalog |
+| `scripts/sync-devices.py` | `e331ec4c` | that it refreshes the catalog and renders pages |
+
+Nothing in this PR quotes a count from those files: the numbers that mattered for
+the record's shape were used to choose fields, not to make claims, and a count
+copied into a review is a claim that goes stale. One caveat worth knowing for
+whoever re-checks the table: the unauthenticated API allows 60 requests/hour and
+this session used all 60 (`{"limit":60,"remaining":0,"used":60}`), so use a token
+or pace the queries.
+
+---
+
 ## What a maintainer must verify before merging
 
-1. **`record_state = "missing"`.** Follows upstream precedent rather than guesswork:
-   `amethyst` is a bring-up port with the same state (`summary` = "Kernel/payload
-   preparation; target UEFI integration pending", `record_state = "missing"`), and
-   20 records carry `missing`. If a maintainer reads `missing` as "no record at
-   all", say so and change it — that is the one call this record cannot make for
-   itself.
-2. **`os_profile = "ipados-17.7.11-21H461"`.** The string names 126 of the 410
-   records in `devices.toml`, so the profile is real and current; it has never
-   been exercised on this board, because nothing has booted here.
-3. **`components`.** All four names — `ArmDTPlatform`, `ArmCpu`, `XnuPrelink`,
-   `DarwinBoot` — are registered in upstream `components.toml`. They were also run
-   through the device repo's validator against a four-entry mini components file.
-   The remaining risk is semantic, not spelling: do not add UFS/GPU/panel
-   components until those drivers exist here.
-4. **`repository_id` and `revision`.** Read from the public API on 2026-12-15
-   (`1497445388`, `17daa98ec187944b65d0eaebc5bd7e352e59083a`), not typed from
-   memory — but the device repo moves, so re-pin `revision` at merge time or the
-   site will render a stale tree.
-5. **`legacy_page = "link"`.** Most records use `link` (320) over `preserve` (90).
-   For a device whose page is being added in the same PR, confirm `link` is the
-   intended value.
+1. **`record_state = "missing"`.** Chosen for a record that exists while the port does
+   not boot. If a maintainer reads `missing` as "no record at all", say so and change
+   it — that is the one call this record cannot make for itself.
+2. **`os_profile = "ipados-17.7.11-21H461"`.** The profile the other SM8850 ports
+   use. It has never been exercised on this board, because nothing has booted here.
+3. **`components`.** The four names — `ArmDTPlatform`, `ArmCpu`, `XnuPrelink`,
+   `DarwinBoot` — are the ones the device repo actually wires, and no others are
+   claimed. They were run through the device repo's validator against a four-entry
+   `components.toml` fixture **only**, not against upstream's real file (see item 7).
+   The risk is semantic as well as spelling: do not add UFS/GPU/panel components
+   until those drivers exist here.
+4. **`repository_id` yes, `revision` is a placeholder.** The id (`1497445388`) is
+   stable. `revision = "REPIN_AT_RELEASE"` is literally that: the device repo's
+   history is being rewritten, so a real-looking SHA written today would either be
+   force-pushed away or predate the pages this record describes. Replace it at
+   release. Do not merge a record whose `revision` points at a commit that no longer
+   exists.
+5. **`legacy_page` is omitted.** It appears in the format-2 records that were read,
+   but its allowed values were not confirmed against a schema, so shipping a guess
+   into a record field was worse than leaving it to a maintainer who can read the
+   definition. Add it if the record requires one.
 4. **Paths.** Confirm `docs/devices/opd2511.md` and `docs/zh/devices/opd2511.md`
    match the current tree, and whether `docs/.vitepress/device-catalog.json` needs
    regenerating (see above).
-5. **Page content.** The pages follow the `record_state = "missing"` pattern:
-   `docs/devices/amethyst.md` is a three-line stub that ends by pointing at
-   `porting.toml`, because long device pages are *generated* from the record
-   (`docs/devices/sheng.md` says so in as many words). This PR keeps that shape
-   and adds only what a reader needs before the record exists: the measured board
-   facts and an explicit list of what does not work. If the intent is a stub and
-   nothing more, delete the middle sections; the closing line already matches.
-6. **Naming.** `title` uses the `"<market name> (<model>)"` form used by
-   `sheng` and `amethyst`, and `summary` carries the state line as those records
-   do. Check the wording against current convention.
+5. **Page content.** The pages are short on purpose: a device whose record is
+   `missing` gets a stub upstream, and the long device pages are *generated* from the
+   record (see the provenance table above for the two files that show this). This PR
+   adds only what a stub would drop — the measured board facts and an explicit list
+   of what does not work — and no longer ends with the upstream stub's
+   "validate porting.toml" sentence, because this device repo has no `porting.toml`
+   and this PR does not create one. If a `porting.toml` is required for acceptance,
+   that is a separate change with a schema this submission has not seen.
+6. **Naming.** `title` is the market name plus model number, `summary` carries the
+   state line. Check both against current convention; neither is load-bearing.
 7. **`repository`.** `zhang1240/UniXNU-opd2511` — submitter-owned, deliberately
    not under the `UniXNU` org.
 8. **No binaries.** The PR adds text only. The device repo's

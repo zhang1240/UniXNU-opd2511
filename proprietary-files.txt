@@ -1,19 +1,38 @@
 # 本仓库依赖、但不入库的原厂文件。
 # 规则（见 UniXNU CONTRIBUTING「Private blobs」）：只列路径与用途，文件本身留在 .cache/firmware。
-# 提取方式只写只读命令，不需要 root 的优先。
+#
+# 2026-12-15 全部路径在真机上用 `adb shell "su -c 'ls -l <路径>'"` 核实过；
+# 条目后面的数字是实测（文件大小或目录内条目数），不是估计。
+# 提取后把 size + sha256 追加到对应行，二进制不入库。
 
-# 显示 / GPU
-/vendor/firmware/gen80200_gmu.bin          # Adreno 840 GMU 固件
-/vendor/firmware/gen80200_sqe.fw           # Adreno 840 SQE 微码
-/vendor/firmware/gen80200_zap.mbn          # Azure/ZAP 认证固件（需 TrustZone 认证）
-/odm/firmware/                             # 面板与显示相关固件（具体文件名待确认）
+# 显示 / GPU（/vendor/firmware 下共 97 个文件，这里只列本移植要用的 4 个）
+/vendor/firmware/gen80200_gmu.bin               # Adreno 840 GMU 固件
+/vendor/firmware/gen80200_sqe.fw                # Adreno 840 SQE 微码
+/vendor/firmware/gen80200_aqe.fw                # Adreno 840 AQE 微码（此前漏列，实测存在）
+/vendor/firmware/gen80200_zap.mbn               # Azure/ZAP 认证固件（需 TrustZone 认证）
 
-# 触控 / 手写笔
-/odm/firmware/                             # touchpanel 与 touchpanel_pen 的固件（型号待确认）
+# 面板：调优不在 /odm/firmware 里（实测那里没有任何 ltm/QDCM 面板文件），在这两处：
+/odm/etc/PanelChaplin/                          # 67 个文件：模式→odf/gamma 映射（明文 key=value）+ 不透明 .odf
+/odm/etc/display/qdcm_calib_data_XN251_p_d_dsc_video_mode_panel.json   # 1043913 B，QDCM 校准数据
 
-# 存储
-/vendor/firmware/                          # UFS 芯片固件（Samsung / SK hynix，具体文件名待确认）
+# 触控 / 手写笔（子目录按项目号 25926 分）
+/odm/firmware/tp/25926/                         # 6 个文件：FW_NT36536_HUAXING*.img / LIMIT_*.img（Novatek nf_nt36536）
+/odm/firmware/wireless_pen/25926/mt5806_firmware.bin   # 无线笔（OPPO Pencil 3，MT5806）
+
+# 存储：UFS 固件按芯片型号分文件（/odm/firmware/ufs 下共 5 个条目）
+/odm/firmware/ufs/SAMSUNG-KLUEG4RHKF-F0H1.bin   # 1069264 B
+/odm/firmware/ufs/SAMSUNG-KLUFG8RHKF-F0H1.bin   # 1069264 B
+/odm/firmware/ufs/XBSTOR-XBUSC1B2AA9TF3.bin     # 827600 B
+/odm/firmware/ufs/ufs_version_config.xml        # 334 B，版本选择
+/odm/firmware/ufs/move_target_ufs_fw_to_oplusreserve1.sh   # 404 B，出厂刷写脚本
+
+# 其它板级固件（/odm/firmware 下共 17 个条目）
+/odm/firmware/tfa98xx.cnt                       # 扬声器功放 TFA98xx 配置
+/odm/firmware/uff_face.mdt                      # 人脸解锁固件（uff_face.b00–b08 + .mdt 共 10 个）
+/odm/firmware/POGOPIN_KB.bin                    # 磁吸键盘触点固件
+/odm/firmware/fastchg/                          # 2 个条目：25926/ + charging_thermal_config_default.txt
+/odm/firmware/secure_ta/                        # 50 个条目：支付/安全 TA（alipay.b00-… 等）
 
 # 说明
-# - 提取前先在真机上确认路径存在：adb shell ls <路径>
-# - 提取后记录 size 与 sha256，写进本文件，不要提交二进制
+# - 核实命令：adb shell "su -c 'ls -l <路径>'"；目录条目数用 `ls <目录> | wc -l`
+# - 目录内多于 10 个条目不逐个列文件名，写清数量与用途；不确定的不写成断言

@@ -78,6 +78,11 @@
 > LBA **124,444,671**（668–670 是零填充），两者都在 `last_usable` 之后；新分区的结束 LBA 就用 124,444,666，GPT 结构一个字节不动。
 > 另外这张表有 32 个条目、`sda` 上只用了 15 个（`sgdisk --print` 自己写着 `Partition table holds up to 32 entries`），
 > 加一个分区不需要重排条目；`Total free space is 0 sectors` 也证实尾部没有空档可以白拿。
+>
+> 布局是对称的，所以这几个数字看上去奇怪：主侧 entries 在 LBA 2、`first_usable=6`（中间 3、4、5 是填充）；
+> 备份侧 entries 在 124,444,667、header 在 124,444,671（中间 668–670 是填充）。同一条规则从两头看，不是两个巧合；
+> 也正因为如此，一个结束在 `last_usable=124,444,666` 的分区恰好贴着备份数组，一点空档都不剩。
+> 两侧 entry array 的 CRC32 都是 **`0x8b343166`**（4,096 B 全量算，两个扇区字节级相同）——重建后要能复现这个值。
 
 ### 2.2 `sda` 上的分区（`blockdev --getsize64`，单位 B）
 
@@ -365,6 +370,7 @@ root 能用 `dd` 拿走的是**文件（blob）**。KeyMint 的密钥按接口�
 | 改表后 | `metadata` 起始 LBA 不变 | 4 KiB LBA **33,352**（512 B 单位 266,816） |
 | 改表后 | GPT 的 `last_usable` / `backup_lba` / 条目数不变 | 124,444,666 / 124,444,671 / 32 |
 | 改表后 | GPT 主区、备区的 sha256（**必然变**，用来确认只变了该变的部分） | 主 `1c581bca…`（LBA 0–5）、备 `29781fc2…`（LBA 124,444,667–124,444,671 = entry array + 零填充 + header） |
+| 改表后 | 两个 entry array 的 CRC32（两侧必须相等，这是重建要复现的值） | `0x8b343166`（4096 B 全量） |
 | 启动后 | `ro.crypto.state` 仍是 `encrypted`；`df -h /data` 容量变小但仍能挂载；`/data/misc/vold` 与 `/metadata/vold/metadata_encryption` 仍在 | 现在：`encrypted`、458G / 144G / 314G |
 
 **（5）失效面。** 本机 `ro.boot.verifiedbootstate=orange`、`ro.boot.flash.locked=0`（实测）：解锁状态下 KeyMint 处于
@@ -487,6 +493,12 @@ $ adb shell "su -c 'dd if=/dev/block/sda bs=4096 skip=124444671 count=1 2>/dev/n
 
 $ adb shell "su -c 'dd if=/dev/block/sda bs=4096 skip=124444667 count=1 2>/dev/null | od -An -tx1 -N16'"
  42 e7 86 2c 5e 74 dd 4f bf d8 b6 a7 ac 63 87 72   # 备份 entry array 的第一个条目（= sda1 `ssd` 的 type GUID）
+
+$ adb shell "su -c 'dd if=/dev/block/sda bs=4096 skip=2 count=1 2>/dev/null | base64'"        # 主 entries（LBA 2）
+$ adb shell "su -c 'dd if=/dev/block/sda bs=4096 skip=124444667 count=1 2>/dev/null | base64'" # 备 entries（LBA 667）
+# 两块各 4,096 B，字节级完全相同；CRC32（binascii.crc32）两侧都是 0x8b343166
+# 小心：用 od 抓 4 KiB 很容易被行宽截断，截断后算出来是 0xe284027c 这种“看着像”的错值（我自己踩了一次），
+#       要算 CRC 就整扇区抓够 4,096 B 再算。
 
 $ adb shell "su -c 'sgdisk --print /dev/block/sda'" | head -7
 Disk /dev/block/sda: 124444672 sectors, 474.7 GiB

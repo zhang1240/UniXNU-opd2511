@@ -15,7 +15,7 @@ yet.
 | Platform | `canoe` |
 | SoC | `SM8850P` |
 | GPU | Adreno 840 |
-| RAM | 16 GB (MemTotal 15792500 kB) |
+| RAM | 16 GB class (MemTotal 15,792,500 kB ≈ 15.1 GiB) |
 | Display | 2400 × 3392, 420 dpi |
 | Shipped system | Android 16 / ColorOS 16, `OPD2511_16.0.9.401(CN01)` |
 | Bootloader | unlocked (`ro.boot.verifiedbootstate=orange`) |
@@ -48,6 +48,3 @@ the numbers, are in the device repository (`board.toml`, `docs/device.md`,
 This device is `OPD2511`, not the `OPD2413` that other public OPPO tablet ports
 target: different board, different panel and touch hardware. Platform-level
 practice transfers; board values do not.
-
-Complete and validate [porting.toml](/porting/records) in the device repository to
-publish its subsystem record.

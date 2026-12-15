@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
 """devices.toml 记录校验器——这部分是给主线用的。
 
 上游 `devices.toml` 出现过 `record_state = "invalid"` 的记录，原因是

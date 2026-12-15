@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
 """主线用：把整份 devices.toml 过一遍组件校验。
 
 放在 `UniXNU/tests/` 里跑，就能在 CI 阶段挡住

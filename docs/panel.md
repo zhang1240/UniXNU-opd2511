@@ -59,7 +59,7 @@
 | PHY SSC 模式 | `down-spread`（同目录 `qcom,dsi-pll-ssc-mode` 字符串） | 同上目录 `strings`/`od` | 实测 |
 | byte clock（120 Hz 时） | `dsi0_phy_pll_out_byteclk = 170,504,946 Hz` | `adb shell "su -c 'grep dsi0_phy_pll /dev/scene/debug/clk/clk_summary'"`（debugfs 挂载在 `/dev/scene/debug`，不是 `/sys/kernel/debug`） | 实测 |
 | dsi clock | `dsi0_phy_pll_out_dsiclk = 227,339,928 Hz`（= byteclk × 4/3，算术关系） | 同上 | 实测 |
-| 每 lane 比特率 | ≈ 1.364 Gbps（= byteclk × 8 = 1,364,039,568 bit/s；算术推导，非直接读数） | 由上两行计算 | 推导 |
+| 每 lane 比特时钟（**不是**像素时钟） | 1,364,039,568 bit/s ≈ 1.364 Gbps/lane = byteclk × 8（bit clock = 8 × byte clock，**定义关系**，不是我的推算）；链路合计 4 × 1.364 = 5.456 Gbit/s。它是链路速率，隐含的 bpp 见 §4.1 | 由上两行按定义换算 | 实测（byteclk）+ 定义关系 |
 | 交叉验证 | `dmesg` 里 `dsi_display_set_mode … :0 d40 960 78 514d9792` → 模式 0、0xd40=3392、0x960=2400、0x78=120 fps、0x514d9792=1,364,039,570 Hz，与 byteclk×8 只差 2 Hz | `adb shell "su -c 'dmesg \| grep -iE \"dsi\|dsc\|panel\""'` | 实测（日志原文）+ 推导 |
 | DSC | 日志里 `_dce_dsc_setup` 与 4 次 `_dce_dsc_setup_single`（末位 0/1/2/3）→ DSC 使能且至少 4 片；与 `/odm` 里 `…_dsc_video_mode_panel` 的命名一致 | 同上 | 实测（"≥4 片"是观察，slice 几何未知） |
 | TE 引脚 | `qcom,platform-te-gpio = <0x30 0x56 0x00>` → TLMM GPIO 86，flags 0 | `adb shell "su -c 'od -An -tx1 /proc/device-tree/soc/qcom,dsi-display-primary0/qcom,platform-te-gpio'"` | 实测 |
@@ -85,7 +85,14 @@
 
 推导（算术，非读数）：**htotal = 3392+64+100+104 = 3660**；**vtotal = 2700 @120 Hz / 5400 @60 Hz**；两档的 `htotal × vtotal × fps` **完全相同 = 1,185,840,000 Hz** —— 60 Hz 靠 VFP 从 26 展开到 2726 来保持同一 pclk，这是“这七个字段是真时序”的最强内证。
 
-**不自洽的地方（不掩着）**：`clk_rate` = byteclk × 8 = 每 lane 1.364 Gbps；而 1,185,840,000 Hz 按 24bpp/4lane 需要每 lane 7.115 Gbps，两者差 **5.2 倍**。方向只有 DSC 压缩能解释，但 5.2:1 超出 DSC 常见的 3:1（8bpp），所以 bpp、压缩比、lane 数至少有一个不是“24bpp / 4 lane”这个假设。因此：**pclk 只从 htotal×vtotal×fps 取，不从 DSI 时钟反推；bpp 不推导、留在未知**。
+**为什么上表的 1.364 Gbps 与本节的 1.18584 GHz 不矛盾：比特时钟不是像素时钟。** `clk_rate` / byteclk×8 = 1,364,039,568 bit/s 是**每 lane 的链路比特时钟**，与面板像素时钟是两个量，中间隔着 DSC 的压缩比。把它换算成 bpp，两种口径都得算一遍（链路合计 4×1.364 = 5.456 Gbit/s）：
+
+| 口径 | 像素率 | 隐含 bpp | 不压缩 24bpp 需 | 8bpp(DSC 3:1) 需 |
+| --- | --- | --- | --- | --- |
+| 只算有效像素 3392×2400×120 | 976.90 Mpx/s | **5.59 bit/px** | 每 lane 5.86 Gbps | 每 lane 1.95 Gbps |
+| 算上消隐 3660×2700×120 | 1,185.84 Mpx/s | **4.60 bit/px** | 每 lane 7.115 Gbps | — |
+
+两种口径都落在 6 bpp 以下，而 DSC 4:4:4 的常见下限是 8 bpp —— 所以“4 lane + 24bpp + 标准 DSC”这三个假设里至少有一个不成立（也可能是这两档并未满 4 lane 在跑，或 `clk_rate` 的口径与我的理解不同）。**因此本文的结论只有两句**：pclk 只从 htotal×vtotal×fps 取（1,185,840,000 Hz，两档一致，内证成立）；DSI 的 bpp/压缩比**不推导**，归 §7 第 2 项，等 dtbo 的 `qcom,mdss-dsc-bit-per-pixel` 或硬件测量来定。
 
 原始输出：`evidence/panel/2026-12-15-panel-timings.txt`（原始行 + 上面的算术）。
 
@@ -152,7 +159,7 @@
 | # | 未知项 | 为什么现在测不到 | 怎么测（下一步） |
 | --- | --- | --- | --- |
 | 1 | 30 / 48 / 50 / 90 / 144 Hz 五档的时序 | 只拓到 120 与 60 两档（§4.1）；其余五档采集期间没被应用过，dmesg 里自然没有。面板节点 `qcom,mdss_dsi_panel_XN251_P_D_A0024_vid` 在 **dtbo** 里，`/proc/device-tree` 下 `find -iname "*mdss*"/"*panel*"/"*XN251*"` 全部无结果（只有 `qcom,dsi-display-primary0` 用 phandle 指向它）；`/odm/etc/PanelChaplin` 的 67 个文件也逐个排除（§6.1） | 逐档切刷新率再抓 dmesg，或解 `vendor_boot`/`dtbo` 的 overlay |
-| 2 | DSC 的 bpp / 压缩比 / slice 几何 | §4.1 里 5.2 倍的差说明“24bpp / 4 lane”这个假设不对；`_dce_dsc_setup_single` 只给片索引（0..3），不打印 bpp 与 slice 尺寸 | 解 dtbo 的 `qcom,mdss-dsc-bit-per-pixel` / `-slice-height` / `-slice-width` |
+| 2 | DSC 的 bpp / 压缩比 / slice 几何 | §4.1 把链路比特时钟换算成 bpp，得 5.59（只算有效像素）或 4.60（算上消隐），都低于 DSC 4:4:4 常见下限 8 bpp；哪个假设（lane 数 / bpp / `clk_rate` 口径）不成立未定。`_dce_dsc_setup_single` 只给片索引（0..3），不打印 bpp 与 slice 尺寸 | 解 dtbo 的 `qcom,mdss-dsc-bit-per-pixel` / `-slice-height` / `-slice-width` |
 | 3 | 30/48/50/90/144 Hz 五档的时钟 | 只拓到 120 与 60 两档的 `clk_rate`（且两者**相同** = 1,364,039,570，与 §4.1 的 pclk 守恒一致）；其余五档没被应用过 | 逐档 `dumpsys display`+`clk_summary` 快照，或用 DT 里的 per-mode 时序 |
 | 4 | 面板 reset / backlight / bias 使能引脚与上电次序 | `/proc/device-tree` 里只有 `dsi_panel_pwr_supply` 之类节点名，属性值（gpio、电压、延时）读不到 | 从 DTBO 取；或示波器量上电时序 |
 | 5 | ESD 检测方式、TE 有效极性/频率 | `qcom,panel-te-source` 读出是空属性；ESD 走私有 ioctl | DTBO + 实测 TE 波形 |
@@ -161,7 +168,7 @@
 | 8 | 笔的完整协议（BLE MT5806 与 digitizer 的 `Pressure 0..16383` 关系） | `input41` 是蓝牙设备，`input6` 是面板 digitizer，两者如何配对只在驱动里 | DTBO + 厂商 HAL 反查 |
 | 9 | DT 里 `qcom,dsi-display-secondary*` 一套节点是否有第二块屏 | 本机 `/sys/class/drm` 只有 `card0-DSI-1`，无第二个 DSI 连接器 | 已在 DT 里，但无硬件对应；移植时不要照抄 |
 | 10 | 面板实际亮度曲线 / demura 数据来源 | `qcom,demura-panel-id` 只给出 ID，补偿表在厂商分区 | 无需 bring-up；记录备查 |
-| 11 | EDID 里的 DTD 是否可信 | DTD 解出 `hactive=64`、pixel clock 45.36 MHz，与实测 1.364 Gbps/lane 明显矛盾 → 是平台合成模板 | **不要拿 EDID 做时序来源**，只取名字与物理尺寸 |
+| 11 | EDID 里的 DTD 是否可信 | DTD 解出 `hactive=64`，pixel clock 45.36 MHz，与 EDID 自称的 3392×2400 以及实测 pclk 1,185,840,000 Hz 都对不上 → 是平台合成模板 | **不要拿 EDID 做时序来源**，只取名字与物理尺寸 |
 
 这 11 项里没有一项能靠继续读 `/proc` 或 `/odm` 旧路径直接得到；要么解包 dtbo，要么在设备/硬件上再测（含切刷新率与示波器）。原始输出见 `evidence/panel/`。
 

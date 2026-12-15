@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
 """同一组板级事实必须 board.toml、ADT 脚本、文档、证据四处一致。
 
 这类"文档里写 0x17000000、脚本里写 0x17010000"的错误，真机上表现为黑屏，

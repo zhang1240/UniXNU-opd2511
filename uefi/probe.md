@@ -13,13 +13,13 @@ no tokens.
 The rest of the detail is in `uefi/README.md` (what the package must contain) and
 `uefi/Dockerfile` (the toolchain).
 
-Short answer: **the engine runs, the registry works, the internet does not.** HTTPS
-from inside a container fails certificate verification, every large host transfer
-runs at 15–17 KB/s, and a firmware build needs ~136 MB of source plus submodules.
-The toolchain image therefore did **not** build here, and nothing in this repo
-claims it did. What *does* work is `api.github.com`, `github.com`,
-`codeload.github.com` (slowly), `docker.io` for a small image, and HTTP Debian
-paths for individual files.
+Short answer: **sources are obtainable on this host; the container toolchain is not.**
+The Mu-Silicium tree came down at 818 KB/s through `ghfast.top` (66 MiB, 83 s,
+SHA-256 recorded), after the direct route measured 25 KB/s and two other proxies
+timed out. What still blocks is `apt` inside a container: the package index never
+arrives (`rc=124` after 200 s, then `E: Unable to locate package python3`), and
+without an index there is no clang/lld image. So the Dockerfile stays unverified,
+and no firmware build was attempted — `opd2511Pkg` does not exist yet either.
 
 ## 1. Docker engine
 
@@ -226,9 +226,21 @@ Err:1 https://mirrors.tuna.tsinghua.edu.cn/debian bookworm InRelease
 
 Plain HTTP is not blocked the same way — the same run fetched
 `http://deb.debian.org/debian-security bookworm-security InRelease` (34.8 kB) and
-`bookworm-updates` (55.4 kB) — but a bare `apt-get update` over the default
-sources did **not** complete in seven minutes and was killed, so "HTTP works" is
-true for individual files and unproven for a full package index.
+`bookworm-updates` (55.4 kB) — but the package index never arrives. This was
+tested twice, the second time with the network otherwise idle:
+
+```
+timeout 200 apt-get update -o Acquire::http::Timeout=20   ->  update_rc=124
+timeout 300 apt-get install -y --no-install-recommends python3 make
+  Reading state information...
+  E: Unable to locate package python3
+  E: Unable to locate package make                        ->  install_rc=100
+```
+
+So it is **not** bandwidth contention: while that 200 s test was timing out, the
+same machine downloaded a 66 MiB tarball at 818 KB/s (§4b). Small files over HTTP
+work, the multi-megabyte package index does not, and a container with no index can
+install nothing. That is the binding blocker for the toolchain image.
 
 Consequence for the Dockerfile: it stays on `http://deb.debian.org` (the base
 image's own default) and exposes `APT_MIRROR` as a build argument rather than
@@ -252,21 +264,18 @@ error, no Dockerfile syntax error, no missing package came back. It simply did n
 get far enough to say anything, and stopping was the only way to avoid reporting a
 hang as a result.
 
-Why, measured separately rather than guessed:
+The reason is now pinned down (§5): inside a container, `apt-get update` does not
+complete even with the network idle — `update_rc=124` after 200 s, then
+`install_rc=100` with `E: Unable to locate package python3`. Without a package
+index there is no toolchain, so the image cannot be produced on this host as
+configured.
 
-- Inside a container, a 90 s-budgeted `apt-get update` against an HTTP mirror did
-  not finish: `Get:3 … bookworm/main amd64 Packages [8790 kB]` was still in flight,
-  `apt_rc=124` (timeout).
-- Every large transfer on this host runs at 15–17 KB/s (see §4). The toolchain is
-  `clang-16` + `lld-16` + `llvm-16` + `llvm-16-tools` and their dependencies — well
-  over 100 MB of packages.
-
-So the honest statement is: **the Dockerfile is unverified on this host.** What it
-would prove when it can run is listed in its own comment block — the four toolchain
-names EDK II looks for in `CLANG_BIN`, plus `python3`, `make`, `gcc`, `uuid-dev`.
-Whether `clang-16`/`lld-16` from Debian 12 satisfy EDK II's "matching Clang and LLD
-releases" requirement is **not** established by anything measured here, and should
-not be assumed when someone eventually gets the image to build.
+So the honest statement is: **the Dockerfile is unverified here.** What it would
+prove when it can run is listed in its own comment block — the four toolchain names
+EDK II looks for in `CLANG_BIN`, plus `python3`, `make`, `gcc`, `uuid-dev`. Whether
+`clang-16`/`lld-16` from Debian 12 satisfy EDK II's "matching Clang and LLD
+releases" requirement is **not** established by anything measured here and must not
+be assumed by the next person.
 
 ## Not attempted, and why
 
@@ -281,29 +290,46 @@ not be assumed when someone eventually gets the image to build.
 
 ## 7. What this means for the port
 
-The firmware work is not blocked by the Dockerfile — it is blocked by ~136 MB of
-source at ~15 KB/s. The realistic paths, in order:
+The firmware work is blocked in two different places, and only one of them is still
+open:
 
-1. Fetch the tree on a host with working HTTPS (or through a proxy that does not
-   break certificates), then `docker build -f uefi/Dockerfile` here and mount the
-   tree into the container. The image only needs to compile what is already on
-   disk.
-2. If the only route stays `node`, run the download as a background job with a
-   resume/retry loop and accept hours; check the tarball's SHA-256 against the
-   commit before using it.
-3. Until then `opd2511Pkg` cannot be validated at all, which is why
-   `uefi/README.md` describes what must exist rather than claiming a result.
+1. **Source: solved.** `ghfast.top` delivers the tree in 83 s. The tarball sits in
+   `uefi/.cache/` (ignored by the repo's `.cache/` rule), with its SHA-256 in this
+   file. What is *not* downloaded is the submodules — `Mu_Basecore`, `Common/Mu`,
+   `Binaries`, `Silicium-ACPI`, OpenSSL — whose sizes could not be read once the
+   GitHub API quota ran out. On this route they are affordable; they are simply
+   unmeasured.
+2. **Toolchain: still open.** `apt-get update` inside the container never
+   completes, so no clang/lld image can be built here. Until that is solved there
+   is no way to compile anything, downloaded or not.
+
+What the network would need to look like for the port to continue, in one sentence:
+**a machine that can reach a working Debian package index, or a host-side toolchain
+(clang + lld-link + llvm-lib + llvm-rc) mounted into the image.** The second option
+needs no registry access at all and is probably the cheapest next experiment: the
+container only has to *compile*, so the toolchain can live on the host.
+
+That is written up as an actual proposal in [build.yml](build.yml) and
+[BUILD.md](BUILD.md): compile on a GitHub runner, which has fast network and a
+working `apt`, and where the ~5 GB recursive checkout is minutes instead of hours.
+Neither file has been run.
+
+And the honest ordering: none of this matters until `Platforms/Oppo/opd2511Pkg/`
+exists, which no amount of network work produces. `uefi/README.md` says what has to
+be in it.
 
 ## 8. Reproducing this probe
 
 ```sh
 docker info --format '{{.ServerVersion}}'
 docker run --rm hello-world
-node probe-net.mjs            # host fetch matrix, first 64 KiB per target
-node get-src.mjs <url> <out>  # timed stream to disk, prints sha256
-docker run --rm debian:bookworm-slim sh -c 'apt-get update'
+node probe-net.mjs                     # host fetch matrix, first 64 KiB per target
+node speed-probe.mjs                   # 30 s per mirror, B/s + complete flag
+node dl-resume.mjs <url> uefi/.cache/mu-silicium-main.tar.gz   # resumable, prints sha256
+tar -tzf uefi/.cache/mu-silicium-main.tar.gz | wc -l           # 3269 entries when complete
+docker run --rm 'a debian bookworm base image' sh -c 'apt-get update'
 docker build -t unixnu-uefi-toolchain .   # from uefi/, no --build-arg needed
 ```
 
-The two `.mjs` helpers were scratch tools for this probe and are not committed;
+The three `.mjs` helpers were scratch tools for this probe and are not committed;
 their behaviour is described above so they can be rewritten in a minute.
