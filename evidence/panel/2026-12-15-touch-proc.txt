@@ -1,0 +1,172 @@
+# 采集 2026-12-15 16:07-16:40 (Asia/Shanghai)，设备 OPD2511 / OP6546L1 / canoe，序列号已隐去。全部只读，未写入任何 /proc/touchpanel 节点。
+
+# cmd: adb shell "su -c 'ls /proc/touchpanel; ls /proc/touchpanel/debug_info'"
+aiunit_game_info
+baseline_result
+baseline_test
+black_screen_result
+black_screen_test
+charge_detect
+communicate_test
+coordinate
+debug_info
+debug_level
+disable_reload_fw
+double_tap_enable
+double_tap_enable_indep
+game_switch_enable
+gesture_support
+incell_panel
+irq_depth
+kernel_grip_default_para
+kernel_grip_handle
+oplus_optimized_time
+oplus_register_info
+oplus_tp_direction
+pencil_connected
+pencil_control
+pencil_opp
+probe_status
+sensitive_level
+smooth_level
+touch_scene_default_para
+touch_scene_para
+tp_aging_test
+tp_fw_update
+tp_index
+--debug_info--
+abs_doze
+baseline
+data_limit
+data_record
+delta
+hardware_control
+health_monitor
+ic_reset
+main_register
+pen_baseline
+pen_delta
+report_rate_test
+reserve
+self_delta
+self_raw
+
+# cmd: adb shell "su -c 'cat /proc/touchpanel/probe_status /proc/touchpanel/incell_panel'"
+# debug_info/report_rate_test 直接读会阻塞（要等一个帧窗口），用 timeout 5 保护；读出 0 字节，dmesg: get_frame_num or report_rate_test_time is 0 -> 需先写入参数（写操作，未做），故报告率未知
+probe_status=0
+incell_panel=3
+report_rate_test bytes=
+
+# cmd: adb shell "su -c 'dumpsys input | grep -A22 \"Device 6: touchpanel\"'"（原始 X/Y 量程 = 24000x33920 计数，Slot 0..9）
+  Device 6: touchpanel
+    EventHub Devices: [ 5 ] 
+    Generation: 506
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     /sys/devices/platform/soc/1ac0000.qcom,qupv3_4_geni_se/1a80000.spi/spi_master/spi19/spi19.0
+    HasMic:     false
+    Sources: KEYBOARD | TOUCHSCREEN
+    KeyboardType: 1
+    ControllerNum: 0
+    SupportWinMac: 0
+    SupportBacklight: 0
+    SupportPressure: 0
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+      KeyDowns: 0 keys currently down
+      MetaState: 0x0
+--
+
+# cmd: adb shell "su -c 'dumpsys input | grep -A20 \"Device 7: touchpanel_pen\"'"（Pressure 0..16383, Distance 0..1）
+  Device 7: touchpanel_pen
+    EventHub Devices: [ 3 ] 
+    Generation: 505
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     /sys/devices/virtual
+    HasMic:     false
+    Sources: KEYBOARD | TOUCHSCREEN | STYLUS
+    KeyboardType: 1
+    ControllerNum: 0
+    SupportWinMac: 0
+    SupportBacklight: 0
+    SupportPressure: 0
+    Keyboard Input Mapper:
+      Parameters:
+        OrientationAware: false
+        HandlesKeyRepeat: false
+      Orientation: Rotation0
+--
+
+# cmd: adb shell "su -c 'dumpsys input | grep -B3 -A10 \"Raw Touch Axes\"'"
+# 两段分别对应 Device 6 (touchpanel) 与 Device 7 (touchpanel_pen)：X 0..23999, Y 0..33919 -> 24000x33920 计数 = 每像素 10 计数；Slot 0..9 = 10 点；笔另有 Pressure 0..16383 / Distance 0..1
+# 另注：Device 6 的 SysfsRootPath 就是 .../1ac0000.qcom,qupv3_4_geni_se/1a80000.spi/spi_master/spi19/spi19.0，与 readlink 结果互相印证
+        Orientation: Rotation0
+        UsiVersion: <not set>
+        EnableForInactiveViewport: false
+      Raw Touch Axes:
+        X: min=0, max=23999, flat=0, fuzz=0, resolution=0
+        Y: min=0, max=33919, flat=0, fuzz=0, resolution=0
+        Pressure: unknown range
+        TouchMajor: min=0, max=255, flat=0, fuzz=0, resolution=0
+        TouchMinor: unknown range
+        ToolMajor: unknown range
+        ToolMinor: unknown range
+        Orientation: unknown range
+        Distance: unknown range
+        TiltX: unknown range
+--
+        Orientation: Rotation0
+        UsiVersion: <not set>
+        EnableForInactiveViewport: false
+      Raw Touch Axes:
+        X: min=0, max=23999, flat=0, fuzz=0, resolution=0
+        Y: min=0, max=33919, flat=0, fuzz=0, resolution=0
+        Pressure: min=0, max=16383, flat=0, fuzz=0, resolution=0
+        TouchMajor: unknown range
+        TouchMinor: unknown range
+        ToolMajor: unknown range
+        ToolMinor: unknown range
+        Orientation: unknown range
+        Distance: min=0, max=1, flat=0, fuzz=0, resolution=0
+        TiltX: min=-60, max=60, flat=0, fuzz=0, resolution=0
+--
+        Orientation: Rotation0
+        UsiVersion: <not set>
+        EnableForInactiveViewport: false
+      Raw Touch Axes:
+        X: min=0, max=23999, flat=0, fuzz=0, resolution=0
+        Y: min=0, max=33919, flat=0, fuzz=0, resolution=0
+        Pressure: unknown range
+        TouchMajor: min=0, max=255, flat=0, fuzz=0, resolution=0
+        TouchMinor: unknown range
+        ToolMajor: unknown range
+        ToolMinor: unknown range
+        Orientation: unknown range
+        Distance: unknown range
+        TiltX: unknown range
+--
+        Orientation: Rotation0
+        UsiVersion: <not set>
+        EnableForInactiveViewport: false
+      Raw Touch Axes:
+        X: min=0, max=23999, flat=0, fuzz=0, resolution=0
+        Y: min=0, max=33919, flat=0, fuzz=0, resolution=0
+        Pressure: min=0, max=16383, flat=0, fuzz=0, resolution=0
+        TouchMajor: unknown range
+        TouchMinor: unknown range
+        ToolMajor: unknown range
+        ToolMinor: unknown range
+        Orientation: unknown range
+        Distance: min=0, max=1, flat=0, fuzz=0, resolution=0
+        TiltX: min=-60, max=60, flat=0, fuzz=0, resolution=0
+

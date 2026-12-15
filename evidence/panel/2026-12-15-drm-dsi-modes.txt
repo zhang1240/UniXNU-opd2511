@@ -1,0 +1,47 @@
+# 采集 2026-12-15 16:07-16:27 (Asia/Shanghai)，设备 OPD2511 / OP6546L1 / canoe，序列号已隐去。全部只读，无写入；/odm 下厂商文件只记路径与大小，未复制。
+
+# cmd: adb shell "su -c 'cat /sys/class/drm/card0-DSI-1/{modes,status,enabled,dpms,connector_id}'"
+# --- modes / status / enabled / dpms / connector_id ---
+3392x2400x120vid
+3392x2400x30vid
+3392x2400x48vid
+3392x2400x50vid
+3392x2400x60vid
+3392x2400x90vid
+3392x2400x144vid
+--
+connected
+--
+enabled
+--
+Off
+--
+70
+
+# cmd: adb shell "su -c 'ls -la /sys/class/drm/card0-DSI-1/'"
+total 0
+drwxr-xr-x  3 root root    0 2026-12-15 16:07 .
+drwxr-xr-x 16 root root    0 1970-03-16 00:40 ..
+-r--r--r--  1 root root 4096 2026-12-15 16:19 connector_id
+lrwxrwxrwx  1 root root    0 2026-12-15 16:19 device -> ../../card0
+-r--r--r--  1 root root 4096 2026-12-15 16:19 dpms
+-r--r--r--  1 root root    0 2026-12-15 16:15 edid
+-r--r--r--  1 root root 4096 2026-12-15 16:19 enabled
+-r--r--r--  1 root root 4096 1970-03-16 00:40 modes
+drwxr-xr-x  2 root root    0 2026-12-15 16:19 power
+-rw-r--r--  1 root root 4096 2026-11-13 10:24 status
+lrwxrwxrwx  1 root root    0 2026-12-15 16:19 subsystem -> ../../../../../../../class/drm
+-rw-r--r--  1 root root 4096 2026-12-15 16:19 uevent
+
+# cmd: adb shell "su -c 'od -An -tx1 -v /sys/class/drm/card0-DSI-1/edid; strings /sys/class/drm/card0-DSI-1/edid'"
+# EDID 128 B 合成块：厂商 ID QCM（与 dumpsys manufacturerPnpId=QCM 一致），名字描述符 XN251 p d dsc，物理尺寸 27x19 cm；内嵌 DTD 的 hactive/pixelclock 是模板占位，不可作时序来源
+ 00 ff ff ff ff ff ff 00 44 6d 01 00 01 00 00 00
+ 1b 10 01 03 80 1b 13 78 0a 0d c9 a0 57 47 98 27
+ 12 48 4c 00 00 00 01 01 01 01 01 01 01 01 01 01
+ 01 01 01 01 01 01 30 b1 40 0c d1 60 2c 91 64 40
+ a2 04 00 00 00 00 00 00 30 b1 40 88 d0 60 50 90
+ 40 20 a2 04 00 00 00 00 00 00 30 b1 40 84 d3 60
+ 50 90 a4 a0 a2 44 00 00 00 00 00 00 00 00 00 fe
+ 00 58 4e 32 35 31 20 70 20 64 20 64 73 63 00 bb
+--strings--
+XN251 p d dsc

@@ -1,0 +1,120 @@
+# 采集 2026-12-15 16:07-16:27 (Asia/Shanghai)，设备 OPD2511 / OP6546L1 / canoe，序列号已隐去。全部只读。
+
+# cmd: adb shell "su -c 'dmesg | grep -iE \"dsi|dsc|panel\"'"（下面是本次引用到的行，按原样保留裸十六进制字段）
+# 解读依据：dsi_display_set_mode 行的 d40=3392、960=2400、78=120fps，与框架已知分辨率/刷新率对应；0x514d9792=1364039570 Hz 与 byteclk*8 只差 2 Hz
+[326082.270224] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=60, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=2726
+[326082.537813] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=120, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=26
+[326086.578636] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=60, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=2726
+[326092.539480] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=120, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=26
+[326092.556266] [drm:oplus_sde_evtlog_dump_limited:1247] dsi_display_set_mode_sub:5690   =>[514640242:326092539425527:    18646][1700]:[4   ]:10 1 
+[326092.556375] [drm:oplus_sde_evtlog_dump_limited:1247] dsi_display_set_mode:8892       =>[514640262:326092540057506:    54948][1700]:[4   ]:0 d40 960 78 514d9792 
+[326092.557033] [drm:oplus_sde_evtlog_dump_limited:1247] _dce_dsc_setup:567              =>[514640376:326092540256881:     4375][1700]:[4   ]:45 d 0 0 d40 960 0 0 0 0 d40 960 
+[326092.557040] [drm:oplus_sde_evtlog_dump_limited:1247] _dce_dsc_setup_single:362       =>[514640377:326092540258287:     1406][1700]:[4   ]:45 d40 960 7 0 1 0 0 0 
+[326092.557046] [drm:oplus_sde_evtlog_dump_limited:1247] _dce_dsc_setup_single:362       =>[514640378:326092540311100:    52813][1700]:[4   ]:45 d40 960 7 1 1 0 0 0 
+[326092.557052] [drm:oplus_sde_evtlog_dump_limited:1247] _dce_dsc_setup_single:362       =>[514640379:326092540363027:    51927][1700]:[4   ]:45 d40 960 7 2 1 0 0 0 
+[326092.557058] [drm:oplus_sde_evtlog_dump_limited:1247] _dce_dsc_setup_single:362       =>[514640380:326092540414433:    51406][1700]:[4   ]:45 d40 960 7 3 1 0 0 0 
+[326092.748061] [INFO][DSI][DISPLAY][0][oplus_tp_panel_power_off_cs_off:88] [TP] dsi_panel->name = XN251 p d dsc video mode panel
+[326092.748079] [INFO][DSI][DISPLAY][0][oplus_tp_panel_power_off_cs_off:95] [TP] is_pd_with_guesture = 1, panel_esd_check_failed = 0
+[326092.751026] [INFO][DSI][DISPLAY][0][panel_ioctl:362] pid = 2966, cmd = PANEL_IOCTL_GET_CLOSEBL_FLAG
+[326379.948013] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=120, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=26
+[326381.937802] [INFO][DSI][DISPLAY][0][panel_ioctl:362] pid = 2966, cmd = PANEL_IOCTL_GET_BRIGHTNESS_TIME
+[326384.262221] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=60, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=2726
+[326390.408968] [INFO][DSI][DISPLAY][0][oplus_tp_panel_power_off_cs_off:88] [TP] dsi_panel->name = XN251 p d dsc video mode panel
+[326390.408991] [INFO][DSI][DISPLAY][0][oplus_tp_panel_power_off_cs_off:95] [TP] is_pd_with_guesture = 1, panel_esd_check_failed = 0
+[326390.411959] [INFO][DSI][DISPLAY][0][panel_ioctl:362] pid = 2966, cmd = PANEL_IOCTL_GET_CLOSEBL_FLAG
+
+# cmd: adb shell "su -c 'dmesg | grep -iE \"TP0|TP\]\"'"（触控侧，含 report_rate_test 读失败原因）
+[326082.247805] [TP]touchpanel: proc_gesture_control_write: gesture_enable = 2, value = 5, hall_status = 0
+[326082.268775] [TP0]touchpanel: Notification type:2, early_trigger:1
+[326082.272344] [TP0]touchpanel: tp_gesture_enable_flag: ret:1
+[326082.275141] [TP0]touchpanel: proc_gesture_control_indep_write: value is 2.
+[326082.286983] [TP0]touchpanel: proc_gesture_control_write: gesture_enable = 1, is_suspended = 1
+[326082.287035] [TP0]touchpanel: tp will resume, no need mode_switch in incell panel
+[326082.287037] [TP]touchpanel: proc_gesture_control_write: gesture_enable = 1, value = 1, hall_status = 0
+[326082.294436] [TP]touchpanel: proc_gesture_control_write: gesture_enable = 1, value = 1, hall_status = 0
+[326082.329034] [TP0]touchpanel: Notification type:5, early_trigger:0
+[326082.329035] [TP0]touchpanel: start in lcd_other_event blank :0x19
+[326082.329044] [TP0]touchpanel: tp_control_cs_gpio:set cs 1
+[326082.329045] [TP0]touchpanel: tp_control_cs_gpio: not to contrl cs.
+[326082.329046] [TP0]touchpanel: end in lcd_other_event blank :0x19
+[326082.329049] [TP0]touchpanel: Notification type:5, early_trigger:0
+[326082.329050] [TP0]touchpanel: start in lcd_other_event blank :0x10
+[326082.329050] [TP0]touchpanel: lcd_tp_load_fw
+[326082.329051] [TP0]touchpanel: lcd_tp_load_fw
+[326082.329066] [TP0]touchpanel: end in lcd_other_event blank :0x10
+[326082.329070] [TP0]touchpanel: lcd_trigger_load_tp_fw start
+[326082.474727] [TP0]touchpanel: Notification type:2, early_trigger:0
+[326082.474729] [TP0]touchpanel: tp_resume start.
+[326082.536118] [TP0]touchpanel: speedup_resume is called
+[326082.536128] [TP0]touchpanel: release all touch point and key, clear tp touch down flag
+[326082.536132] [TP0]touchpanel: tp_register_irq_func registerFlag:8194 and topIrq:1
+[326082.536227] [TP0]touchpanel: Notification type:4, early_trigger:1
+[326082.536229] [TP0]touchpanel: shashank:Received fps change old fps:60 new fps:120
+[326082.546536] [TP0]touchpanel: Notification type:4, early_trigger:0
+[326082.546539] [TP0]touchpanel: shashank:Received fps change old fps:60 new fps:120
+[326082.620866] [TP0]touchpanel: ts->reg_info.reg_length error!
+[326082.703054] [TP]touchpanel: Esd protector started, cycle: 2 s
+[326082.703057] [TP0]touchpanel: tp_register_irq_func registerFlag:8194 and topIrq:1
+[326082.703192] [TP0]touchpanel: tp_register_irq_func request_threaded_irq ret is -16
+[326082.703196] [TP0]touchpanel: speedup_resume: end!
+[326084.730990] [TP0]touchpanel: irq gpio is 0
+[326086.575998] [TP0]touchpanel: Notification type:4, early_trigger:1
+[326086.576009] [TP0]touchpanel: shashank:Received fps change old fps:120 new fps:60
+[326086.588196] [TP0]touchpanel: Notification type:4, early_trigger:0
+[326086.588203] [TP0]touchpanel: shashank:Received fps change old fps:120 new fps:60
+[326086.746910] [TP0]touchpanel: irq gpio is 0
+[326088.763078] [TP0]touchpanel: irq gpio is 0
+[326090.779074] [TP0]touchpanel: irq gpio is 0
+[326092.388313] [TP0]touchpanel: proc_gesture_control_indep_write: value is 2.
+[326092.524453] [TP0]touchpanel: Notification type:4, early_trigger:1
+[326092.524468] [TP0]touchpanel: shashank:Received fps change old fps:60 new fps:120
+[326092.554974] [TP0]touchpanel: Notification type:4, early_trigger:0
+[326092.554979] [TP0]touchpanel: shashank:Received fps change old fps:60 new fps:120
+[326092.557396] [TP0]touchpanel: Notification type:1, early_trigger:1
+[326092.557402] [TP0]touchpanel: tp_suspend ts->bus_ready =1
+[326092.557414] [TP0]touchpanel: release all touch point and key, clear tp touch down flag
+[326092.557418] [TP]touchpanel: Esd protector stoped!
+[326092.666933] [TP0]touchpanel: tp_suspend_direct: end.
+[326092.748071] [TP0]touchpanel: tp_gesture_enable_flag: ret:1
+[326092.749436] [TP0]touchpanel: Notification type:1, early_trigger:0
+[326094.947657] [TP0]touchpanel: proc_report_rate_test_read: get_frame_num or report_rate_test_time is 0.
+[326379.946614] [TP0]touchpanel: Notification type:2, early_trigger:1
+[326379.950273] [TP0]touchpanel: tp_gesture_enable_flag: ret:1
+[326379.954175] [TP0]touchpanel: proc_gesture_control_indep_write: value is 2.
+[326379.966621] [TP]touchpanel: proc_gesture_control_write: gesture_enable = 1, value = 1, hall_status = 0
+[326380.006361] [TP0]touchpanel: Notification type:5, early_trigger:0
+[326380.006364] [TP0]touchpanel: start in lcd_other_event blank :0x19
+[326380.006375] [TP0]touchpanel: tp_control_cs_gpio:set cs 1
+[326380.006377] [TP0]touchpanel: tp_control_cs_gpio: not to contrl cs.
+[326380.006378] [TP0]touchpanel: end in lcd_other_event blank :0x19
+[326380.006382] [TP0]touchpanel: Notification type:5, early_trigger:0
+[326380.006382] [TP0]touchpanel: start in lcd_other_event blank :0x10
+[326380.006384] [TP0]touchpanel: lcd_tp_load_fw
+[326380.006385] [TP0]touchpanel: lcd_tp_load_fw
+[326380.006398] [TP0]touchpanel: end in lcd_other_event blank :0x10
+[326380.006403] [TP0]touchpanel: lcd_trigger_load_tp_fw start
+[326380.144451] [TP0]touchpanel: Notification type:2, early_trigger:0
+[326380.144453] [TP0]touchpanel: tp_resume start.
+[326380.228239] [TP0]touchpanel: speedup_resume is called
+[326380.228246] [TP0]touchpanel: release all touch point and key, clear tp touch down flag
+[326380.228249] [TP0]touchpanel: tp_register_irq_func registerFlag:8194 and topIrq:1
+[326380.387045] [TP]touchpanel: Esd protector started, cycle: 2 s
+[326380.387047] [TP0]touchpanel: tp_register_irq_func registerFlag:8194 and topIrq:1
+[326380.387159] [TP0]touchpanel: tp_register_irq_func request_threaded_irq ret is -16
+[326380.387162] [TP0]touchpanel: speedup_resume: end!
+[326382.395046] [TP0]touchpanel: irq gpio is 0
+[326384.259173] [TP0]touchpanel: Notification type:4, early_trigger:1
+[326384.259183] [TP0]touchpanel: shashank:Received fps change old fps:120 new fps:60
+[326384.265684] [TP0]touchpanel: Notification type:4, early_trigger:0
+[326384.265689] [TP0]touchpanel: shashank:Received fps change old fps:120 new fps:60
+[326384.411053] [TP0]touchpanel: irq gpio is 0
+[326386.427422] [TP0]touchpanel: irq gpio is 0
+[326388.443272] [TP0]touchpanel: irq gpio is 0
+[326390.068680] [TP0]touchpanel: proc_gesture_control_indep_write: value is 2.
+[326390.203697] [TP0]touchpanel: Notification type:1, early_trigger:1
+[326390.203703] [TP0]touchpanel: tp_suspend ts->bus_ready =1
+[326390.203711] [TP0]touchpanel: release all touch point and key, clear tp touch down flag
+[326390.203713] [TP]touchpanel: Esd protector stoped!
+[326390.314933] [TP0]touchpanel: tp_suspend_direct: end.
+[326390.408980] [TP0]touchpanel: tp_gesture_enable_flag: ret:1
+[326390.410315] [TP0]touchpanel: Notification type:1, early_trigger:0

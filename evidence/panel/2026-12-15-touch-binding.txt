@@ -1,0 +1,36 @@
+# 采集 2026-12-15 16:07-16:27 (Asia/Shanghai)，设备 OPD2511 / OP6546L1 / canoe，序列号已隐去。全部只读，无写入。
+
+# cmd: adb shell "su -c 'readlink -f /sys/bus/spi/devices/spi19.0; ls -l /sys/bus/spi/devices/spi19.0/driver; cat /sys/bus/spi/devices/spi19.0/modalias'"
+# -> SPI 基址 0x1a80000，父 GENI SE 1ac0000 (qupv3_4)，驱动 novatek,nf_nt36536
+/sys/devices/platform/soc/1ac0000.qcom,qupv3_4_geni_se/1a80000.spi/spi_master/spi19/spi19.0
+lrwxrwxrwx 1 root root 0 2026-12-15 16:19 /sys/bus/spi/devices/spi19.0/driver -> ../../../../../../../../bus/spi/drivers/novatek,nf_nt36536
+spi:nf_nt36536
+
+spi19.0
+
+# cmd: adb shell "su -c 'grep -iE \"touch|spi|nv_\" /proc/interrupts'"
+# -> touch-00 在 msmgpio 158 Edge；spi_geni 在 GICv3 SPI 888
+236:    2169202     730294          0          0          0          0          0          0     GICv3 888 Level     spi_geni
+325:    1494581     962666          0          0          0          0          0          0   msmgpio 158 Edge      touch-00
+           CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       
+
+# cmd: adb shell "su -c 'grep -H . /sys/class/input/input*/name /sys/class/input/input*/phys /sys/class/input/input*/uniq'"
+/sys/class/input/input0/name:gpio-keys
+/sys/class/input/input1/name:pmic_pwrkey
+/sys/class/input/input2/name:pmic_resin
+/sys/class/input/input3/name:pogo_wakeup
+/sys/class/input/input4/name:touchpanel
+/sys/class/input/input41/name:OPPO Pencil 3
+/sys/class/input/input5/name:touchpanel_kpd
+/sys/class/input/input6/name:touchpanel_pen
+/sys/class/input/input7/name:canoe-mtp-snd-card Headset Jack
+/sys/class/input/input8/name:canoe-mtp-snd-card Button Jack
+/sys/class/input/input0/phys:gpio-keys/input0
+/sys/class/input/input1/phys:pmic_pwrkey/input0
+/sys/class/input/input2/phys:pmic_resin/input0
+/sys/class/input/input41/phys:<bt-addr>
+/sys/class/input/input6/phys:touchpanel_pen_phys_main
+/sys/class/input/input7/phys:ALSA
+/sys/class/input/input8/phys:ALSA
+/sys/class/input/input41/uniq:<uniq>
+

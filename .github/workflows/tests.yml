@@ -1,0 +1,53 @@
+# 离线测试：这台机器的板级事实在仓库里，跑测试不需要设备。
+#
+# 纪律：
+#   - 不给测试装第三方依赖。tests/run_tests.py 是自带的零依赖运行器，
+#     只要 python3.11+ 的 tomllib，所以这里没有 pip install 这一步。
+#   - 没有 adb、没有 docker、没有网络：CI 里没有真机。需要设备的断言必须
+#     显式 skip（返回/跳过），不许用假数据把它喂绿。
+#   - 两个 job 各跑一件事：整套测试，以及对真实 board.toml 的生成器冒烟。
+
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: test suite (offline, no device)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 整套：tests/test_*.py 与 tests/upstream/test_*.py，见 tests/run_tests.py 的发现规则。
+      - name: run tests
+        run: python tests/run_tests.py
+
+  adt-input:
+    name: adt input generator (smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 用真实 board.toml 跑一遍校验：退出 0 才算生成器还站得住。
+      # --check 不写文件，所以这里不产出任何 artifact。
+      - name: generator exits 0 on the real board.toml
+        run: python scripts/make-opd2511-adt.py --check

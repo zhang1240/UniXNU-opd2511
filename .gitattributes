@@ -1,0 +1,17 @@
+# 这个仓库会被 Linux 主机上的 unixnu 工具链读取，统一 LF，避免 Windows 端带进 CRLF。
+* text=auto eol=lf
+
+*.toml text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+*.png binary
+*.img binary
+*.fd binary
+*.macho binary
+*.fw binary
+*.mbn binary

@@ -1,0 +1,19 @@
+# 本仓库依赖、但不入库的原厂文件。
+# 规则（见 UniXNU CONTRIBUTING「Private blobs」）：只列路径与用途，文件本身留在 .cache/firmware。
+# 提取方式只写只读命令，不需要 root 的优先。
+
+# 显示 / GPU
+/vendor/firmware/gen80200_gmu.bin          # Adreno 840 GMU 固件
+/vendor/firmware/gen80200_sqe.fw           # Adreno 840 SQE 微码
+/vendor/firmware/gen80200_zap.mbn          # Azure/ZAP 认证固件（需 TrustZone 认证）
+/odm/firmware/                             # 面板与显示相关固件（具体文件名待确认）
+
+# 触控 / 手写笔
+/odm/firmware/                             # touchpanel 与 touchpanel_pen 的固件（型号待确认）
+
+# 存储
+/vendor/firmware/                          # UFS 芯片固件（Samsung / SK hynix，具体文件名待确认）
+
+# 说明
+# - 提取前先在真机上确认路径存在：adb shell ls <路径>
+# - 提取后记录 size 与 sha256，写进本文件，不要提交二进制

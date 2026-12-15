@@ -1,0 +1,36 @@
+# 槽位与分区（2026-12-15 16:31 Asia/Shanghai）
+# 只读：全部通过 `adb shell "su -c '…'"`，没有写任何分区。
+# 设备序列号不入库；本文件只保留分区布局与大小。
+
+$ adb shell "su -c 'getprop ro.boot.slot_suffix'"
+_b
+$ adb shell "su -c 'getprop ro.boot.slot'"
+_b
+$ adb shell "su -c 'getprop ro.boot.boot_devices'"
+soc/1d84000.ufshc
+$ adb shell "su -c 'getprop ro.boot.hardware'"
+qcom
+
+$ adb shell "su -c 'ls -l /dev/block/by-name'"
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 boot_a -> /dev/block/sde12
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 boot_b -> /dev/block/sde56
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 dtbo_a -> /dev/block/sde16
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 dtbo_b -> /dev/block/sde60
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 init_boot_a -> /dev/block/sde30
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 init_boot_b -> /dev/block/sde73
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 qtvm_dtbo_a -> /dev/block/sde20
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 qtvm_dtbo_b -> /dev/block/sde64
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 vendor_boot_a -> /dev/block/sde23
+lrwxrwxrwx 1 root root 16 1970-03-16 00:40 vendor_boot_b -> /dev/block/sde67
+
+$ adb shell "su -c 'blockdev --getsize64 /dev/block/by-name/<name>'"
+boot_a          100663296   (96 MiB)
+boot_b          100663296   (96 MiB)
+vendor_boot_a   100663296   (96 MiB)
+vendor_boot_b   100663296   (96 MiB)
+dtbo_a          25165824    (24 MiB)
+dtbo_b          25165824    (24 MiB)
+init_boot_b     8388608     (8 MiB)
+
+# 结论：双槽都在（_a/_b），当前运行 slot _b（ro.boot.slot_suffix=_b），
+# 所以下文 dump 的是 boot_b / vendor_boot_b / dtbo_b。

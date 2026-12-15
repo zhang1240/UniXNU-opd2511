@@ -1,0 +1,23 @@
+# build outputs
+adt-input.json
+out/
+build/
+*.img
+*.fd
+*.macho
+
+# python
+__pycache__/
+*.pyc
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# local cache of vendor firmware (never commit blobs)
+.cache/
+*.fw
+*.mbn
+*.bin

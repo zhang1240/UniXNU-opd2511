@@ -1,0 +1,21 @@
+# 采集 2026-12-15 16:07-16:27 (Asia/Shanghai)，设备 OPD2511 / OP6546L1 / canoe，序列号已隐去。全部只读。
+
+# 注意：debugfs 挂在 /dev/scene/debug，不是 /sys/kernel/debug（mount | grep debug 可证）
+# cmd: adb shell "su -c 'head -2 /dev/scene/debug/clk/clk_summary; grep -iE \"dsi0_phy_pll|mdss_pclk0|mdss_byte0\" /dev/scene/debug/clk/clk_summary'"
+                                 enable  prepare  protect                                duty  hardware                            connection
+   clock                          count    count    count        rate   accuracy phase  cycle    enable   consumer                         id
+ dsi1_phy_pll_out_dsiclk             0       0        0        833333349   0          0     50000      Y   deviceless                      no_connection_id         
+ dsi1_phy_pll_out_byteclk            0       0        0        312500006   0          0     50000      Y   deviceless                      no_connection_id         
+ dsi_m_phy_pll_out_dsiclk            0       0        0        226800000   0          0     50000      Y   deviceless                      no_connection_id         
+ dsi_m_phy_pll_out_byteclk           0       0        0        170100000   0          0     50000      Y   deviceless                      no_connection_id         
+ dsi0_phy_pll_out_dsiclk             0       0        0        227339928   0          0     50000      Y   soc:qcom,dsi-display-primary    pll_dsi_clk0             
+ dsi0_phy_pll_out_byteclk            0       0        0        170504946   0          0     50000      Y   soc:qcom,dsi-display-primary    pll_byte_clk0            
+          disp_cc_mdss_pclk0_clk_src 0       0        0        19200000    0          0     50000      N            9ac0000.qcom,mdss_dsi_ctrl0     pixel_clk_rcg            
+             disp_cc_mdss_pclk0_clk  0       0        0        19200000    0          0     50000      N               9ac0000.qcom,mdss_dsi_ctrl0     pixel_clk                
+          disp_cc_mdss_byte0_clk_src 0       0        0        19200000    0          0     50000      N            9ac0000.qcom,mdss_dsi_ctrl0     byte_clk_rcg             
+             disp_cc_mdss_byte0_div_clk_src 0       0        0        9600000     0          0     50000      Y               deviceless                      no_connection_id         
+                disp_cc_mdss_byte0_intf_clk 0       0        0        9600000     0          0     50000      N                  9ac0000.qcom,mdss_dsi_ctrl0     byte_intf_clk            
+             disp_cc_mdss_byte0_clk  0       0        0        19200000    0          0     50000      N               9ac0000.qcom,mdss_dsi_ctrl0     byte_clk                 
+
+# byteclk 170504946 * 8 = 1364039568 bit/s = 1.364 Gbps/lane（算术，不是读数）
+# dsiclk 227339928 = byteclk * 4/3（算术）

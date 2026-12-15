@@ -1,0 +1,32 @@
+# boot 镜像头（2026-12-15 16:32 Asia/Shanghai），读 boot_b（当前槽）
+# 只读：dd 到 stdout，没有落盘到设备，也没有把镜像拉进仓库。
+
+$ adb shell "su -c 'dd if=/dev/block/by-name/boot_b bs=4096 count=1 2>/dev/null | od -An -tx1 -N 64'"
+ 41 4e 44 52 4f 49 44 21 00 3a 75 02 00 00 00 00
+ 00 00 00 00 30 06 00 00 00 00 00 00 00 00 00 00
+ 00 00 00 00 00 00 00 00 04 00 00 00 00 00 00 00
+ 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# 解码（Android boot image header v4，小端）：
+#   0  magic            "ANDROID!"
+#   8  kernel_size      0x02753A00 = 41171456 = 39.26 MiB
+#  12  ramdisk_size     0                     <- ramdisk 已搬到 init_boot
+#  16  os_version       0                     <- 未编码版本号
+#  20  header_size      0x00000630 = 1584     <- v4 的固定头长
+#  24  reserved[4]      全 0
+#  40  header_version   4                     <- v4，不是 v3
+#  44  signature_size   0                     <- v4 但未带签名段
+
+# 对照 slot A（同板另一槽，证明两槽内容不同但格式一致）：
+$ adb shell "su -c 'dd if=/dev/block/by-name/boot_a bs=4096 count=1 2>/dev/null | od -An -tx1 -N 48'"
+ 41 4e 44 52 4f 49 44 21 00 6a 82 02 00 00 00 00
+ 00 00 00 00 30 06 00 00 00 00 00 00 00 00 00 00
+ 00 00 00 00 00 00 00 00 04 00 00 00 00 00 00 00
+# boot_a 的 kernel_size = 0x02826A00 = 42098176，与 boot_b 不同 —— 两槽装的不是同一版内核。
+
+# 结论：
+#   1) 本板是 header v4（header_size 1584、header_version 4），打包必须按 v4。
+#   2) ramdisk_size = 0：ramdisk 在 init_boot（8 MiB 分区），
+#      因此 ABL 在 fastboot boot 时覆盖 ramdisk 字段不会丢东西，payload 放 kernel 字段安全。
+#   3) boot 分区 96 MiB，当前 kernel 字段 39.26 MiB；96 MiB 的 payload 卷不能原样内嵌，
+#      必须压缩或缩小卷（见 docs/boot-image.md 第 2 节末尾）。

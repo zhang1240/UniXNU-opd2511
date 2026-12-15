@@ -1,0 +1,54 @@
+# 采集 2026-12-15 16:07-16:27 (Asia/Shanghai)，设备 OPD2511 / OP6546L1 / canoe，序列号已隐去。全部只读，无写入。/odm 下厂商文件只记路径与大小，未复制。
+
+# cmd: adb shell "su -c 'cat /proc/device-tree/chosen/bootargs'" | tr '\0' '\n' | grep -E 'dsi_display0|touch_panel0|tp_custom'
+android_arch_task_struct_size=512 loglevel=6 log_buf_len=512K cpufreq.default_governor=performance sysctl.kernel.sched_pelt_multiplier=4 minidump.stack_dump=true no-steal-acc kpti=0 swiotlb=0 loop.max_part=7 irqaffinity=0-1 fw_devlink.strict=1 pcie_ports=compat pci-msm-drv.pcie_sm_regs=0x1D07000,0x1040,0x1048,0x3000,0x1 kasan=off rcupdate.rcu_expedited=1 rcu_nocbs=0-7 cgroup_disable=pressure printk.console_no_auto_verbose=0 sysctl.kernel.panic_on_rcu_stall=1 ftrace_dump_on_oops disable_dma32=on restrict_cma_redirect=false transparent_hugepage=never cgroup.memory=nosocket,nokmem video=vfb:640x400,bpp=32,memsize=3072000 log_buf_len=2M nosoftlockup console=ttynull qcom_geni_serial.con_enabled=0 bootconfig buildvariant=user  oplusboot.mode=reboot phx_rus_conf.main_on=1 phx_rus_conf.recovery_method=2 phx_rus_conf.kernel_time=240 phx_rus_conf.android_time=250 oplusboot.prjname=25926 oplusboot.serialno=<serial-redacted> oplusboot.rpmb_enabled=1 oplus.avbkeysha256=8d897f62492ea617f777bad41a5711ab621fcac1efc1865b890328ee8c3853bb oplusboot.secure_type=3 device_info.ddr_info=1|10|0|6|16 stack_depot_disable=off oplusboot.sku=23 oplus_region=151 escape_mode=0 oplusboot.verifiedbootstate=orange msm_drm.dsi_display0=qcom,mdss_dsi_panel_XN251_P_D_A0024_vid:PanelID-0x00AC8000:PanelSN-0x0000000000000000:PcbVersion-0x28: oplus_sensor_deviceinfo.dsi_display0=mdss_dsi_panel_XN251_P_D_A0024_vid:PanelID-0x00AC8000: oplus_bsp_tp_custom.dsi_display0=mdss_dsi_panel_XN251_P_D_A0024_vid:novatek,nf_nt36536 touch_panel0=0:novatek,nf_nt36536: rootwait ro init=/init silent_boot.mode=nonsilent
+
+
+# cmd: adb shell "su -c 'ls /proc/device-tree/soc | grep -iE \"mdss|dsi|disp|panel\"'"
+# 说明：root (su) 可读 /proc/device-tree/soc；uid shell 才 Permission denied
+disp_rdump_region@0xfc800000
+display_gpio_regulator@1
+display_gpio_regulator@2
+dsi_panel_pwr_supply
+dsi_panel_pwr_supply_avdd
+dsi_panel_pwr_supply_raontech
+dsi_panel_pwr_supply_sim
+dsi_panel_pwr_supply_vtdr
+dsi_pll_codes
+oplus,dsi-display-dev
+oplus_dsi_panel_custom_pwr_supply
+qcom,dp_display@9ad2000
+qcom,dsi-display-primary
+qcom,dsi-display-primary0
+qcom,dsi-display-secondary
+qcom,dsi-display-secondary0
+qcom,mdss_dsi_ctrl0@9ac0000
+qcom,mdss_dsi_ctrl1@9ac3000
+qcom,mdss_dsi_ctrl2@2
+qcom,mdss_dsi_ctrl3@3
+qcom,mdss_dsi_phy0@9ac1500
+qcom,mdss_dsi_phy1@9ac4500
+qcom,mdss_dsi_phy2@2
+qcom,mdss_dsi_phy3@3
+qcom,mdss_mdp@1
+qcom,mdss_mdp@9800000
+qcom,msm-ext-disp
+qcom,wb-display@0
+qcom,wb-display@1
+qcom,wb-display@2
+qcom,wb-display@3
+
+# cmd: adb shell "su -c 'cd /proc/device-tree/soc/qcom,dsi-display-primary0; od -An -tx1 qcom,demura-panel-id qcom,platform-te-gpio'"
+# te-gpio = <0x30 0x56 0x00> -> TLMM GPIO 0x56 = 86, flags 0
+demura:  01 22 e7 00 00 00 04 71
+te-gpio:  00 00 00 30 00 00 00 56 00 00 00 00
+te-source:  00 00 00 00
+
+# cmd: adb shell "su -c 'od -An -tx4 /proc/device-tree/soc/qcom,mdss_dsi_phy0@9ac1500/qcom,platform-lane-config'"
+# 4 组 lane 配置 -> 4 data lane
+    0a0a0000    0a0a0000    0a0a0000    0a0a0000
+    8a8a0000
+ 64 6f 77 6e 2d 73 70 72 65 61 64 00
+
+
+

@@ -1,0 +1,126 @@
+# UniXNU device board description for OPPO Pad 5 Pro (OPD2511 / OP6546L1, canoe / SM8850P)
+# 值只有三种合法形态：
+#   1) 实测值，并在 docs/device.md 与 evidence/ 里能追溯到命令输出
+#   2) 实测窗口值：范围从 /proc/iomem 实测，但“硬件上真能用”未验证，
+#      必须在 [provenance] 里标成「实测窗口，硬件未验证」
+#   3) 显式的待测标记（当前 0 处）
+# tests/test_board_toml.py 会校验窗口落在实测 System RAM 内；测试通过不代表数据完整。
+
+[board]
+name = "opd2511"
+soc = "SM8850P"
+description = "OPPO Pad 5 Pro (OPD2511, OP6546L1, canoe): UniXNU bring-up"
+kit = "opd2511"
+
+# 平台级地址：SM8850/SM8850P 共享。
+# 实测依据（均可在 evidence/2026-12-15-adb-dt-values.txt 里逐字对）：
+#   ro.boot.boot_devices=1d84000.ufshc；/sys/bus/platform/devices 含 1a80000.spi；
+#   /proc/iomem 有 GICD/GICR 段；DT soc/timer/clock-frequency = 0x0124F800（19.2 MHz）。
+# 不再用“继承自同平台”——GIC 与时基本机已实测。
+[platform]
+gic_dist = "0x17000000"
+gic_redist = "0x17080000"
+timebase_hz = 19200000
+ufs_ctrl = "0x1d84000"
+qup_spi = "0x1a80000"
+# msm-id / board-id / compatible 来自真机 DT（shell 读不到，root 读得到）：
+#   adb shell "su -c 'cat /proc/device-tree/qcom,msm-id | od -An -tx4'"  -> 首单元 0x00000295
+#   adb shell "su -c 'cat /proc/device-tree/qcom,board-id | od -An -tx4'" -> board 0x8 / subtype 0
+#   adb shell "su -c 'cat /proc/device-tree/compatible'"                   -> 5 项，第 3 项即 qcom,canoep-mtp
+# msm_id 只存 SoC id（与 ADT 接口约定），但 DT 里是 8 对 (id, 变体)：
+#   0x295/0x20000, 0x294/0x10000, 0x294/0x20000, 0x1000294/0x10000,
+#   0x295/0x10000, 0x1000295/0x10000, 0x1000294/0x20000, 0x1000295/0x20000
+# 变体字没有丢，完整 16 单元在 evidence/ 里；真机 soc_id=661=0x295、machine=CANOEP。
+msm_id = "0x295"
+board_id = "0x8"
+compatible = "qcom,canoep-mtp"
+
+# 面板与触控：唯一来源是 bootargs（msm_drm.dsi_display0 / touch_panel0），不是猜的。
+[panel]
+model = "XN251_P_D_A0024"
+mode = "vid"
+resolution = "2400x3392"
+panel_id = "0x00AC8000"
+pcb = "0x28"
+
+[touch]
+compatible = "novatek,nf_nt36536"
+
+[kernel]
+defconfig = "opd2511_defconfig"
+source_only = true
+archives = [
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "build-libpthread-kernel.py",
+  "build-arm-platform.py",
+]
+
+[payload]
+volume = "UNIXNU2511"
+# 95 MiB 是“能塞进 96 MiB boot 分区”的上限，不是随便选的：
+#   100663296 B − 4096（v4 头）− 4096（v4 签名）− 4096（安全页）= 100651008 B = 95.988 MiB
+#   不计签名页则是 100655104 B = 95.992 MiB；两种读法取整都只能到 95 MiB（99614720 B），
+#   装完还剩 1036288 B。内存侧：110 MiB 窗口 − 95 MiB 卷 = 15 MiB 余量。
+# 同类机常用 180 MiB，本机两个约束（分区 / 窗口）都不允许，原因见 docs/device.md。
+size_mib = 95
+loader = "firmware"
+title = "OPPO Pad 5 Pro (opd2511) UniXNU"
+# 实测窗口，硬件未验证：从 load_base 到第一条“持久”保留段之前的连续空间，向下取 2 MiB 对齐。
+#   ce7fe000 - c7800000 = 0x6FE0000（111.875 MiB），向下对齐到 2 MiB = 0x6E00000（110 MiB）。
+#   窗口 c7800000..ce5fffff；ce7fe000 / ce800000-d5ffffff 是 iomem 的 reserved，不算。
+#   注意：c7800000 + 0x7000000 会到 ce800000，把 ce7fe000 那段包进去，所以不是 0x7000000。
+dram_size = "0x6E00000"
+timeout = 10
+kernel_args = ["-v", "serial=0", "debug=0x14e", "cpus=1"]
+
+[payload.adt]
+tool = "scripts/make-opd2511-adt.py"
+# 实测窗口，硬件未验证：与 dram_size 同窗口（0xC7800000..0xCE5FFFFF）。
+owned_memory_size = "0x6E00000"
+cpu_regs = "0"
+
+[bootimg]
+embed_payload = true
+# OnePlus/OPPO ABL 会在 fastboot boot 时覆盖 ramdisk 字段，所以 payload 必须内嵌到 kernel 字段。
+# load_base 取自 /proc/iomem 的 "c7800000-c988ffff : Kernel code"（内核实际落点，实测）；
+# 窗口 110 MiB、分区 96 MiB，payload 卷是两者中较小的那个约束（95 MiB）；
+# 要内嵌进 kernel 字段，所以分母是分区 —— 算术见 docs/boot-image.md 第 2 节。
+load_base = "0xC7800000"
+
+[firmware]
+config = "opd2511"
+dsc = "Platforms/Oppo/opd2511Pkg/opd2511.dsc"
+fd = "Build/opd2511Pkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+submodules = [
+  "Binaries",
+  "Common/Mu",
+  "Common/Mu_OEM_Sample",
+  "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl",
+]
+packages = [
+  "{uefi}",
+  "{uefi}/Platforms/Oppo",
+  "{tree}/package",
+  "{tree}/drivers/DarwinBoot",
+  "{edk2}",
+  "{uefi}/Common/Mu",
+  "{uefi}/Common/Mu_OEM_Sample",
+  "{uefi}/Silicon/Qualcomm",
+  "{uefi}/Silicon/Silicium",
+]
+
+[firmware.defines]
+DEVICE_MODEL = "opd2511"
+ENABLE_SECUREBOOT = "0"
+MEMORY_PROTECTION = "TRUE"
+SHIP_MODE = "FALSE"
+BUILDID_STRING = "opd2511-unixnu-20261215"
+
+# 键 -> 溯源等级。只有“值有出处、但真机未验证”的键才需要在这里挂号；
+# 其余键的出处见 docs/device.md 的「已实测」表。tests/test_provenance.py 要求
+# 这里的非「实测」条目与 docs/device.md 的「待测」表逐行对得上。
+[provenance]
+"bootimg.load_base" = "实测窗口，硬件未验证"
+"payload.dram_size" = "实测窗口，硬件未验证"
+"payload.adt.owned_memory_size" = "实测窗口，硬件未验证"

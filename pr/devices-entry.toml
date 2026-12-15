@@ -1,0 +1,66 @@
+# UniXNU devices.toml — new [[device]] record for the OPPO Pad 5 Pro.
+#
+# HOW TO APPLY: append this block to the end of upstream `devices.toml`.
+# Field set and order follow existing format-2 records in that file (e.g. the
+# `amethyst` record, which is a bring-up port in the same state as this one).
+# `schema_version = 2` is already at the top of that file and is not repeated.
+#
+# WHERE EVERY VALUE COMES FROM:
+#   https://github.com/zhang1240/UniXNU-opd2511   (public; id 1497445388,
+#                                                  HEAD 17daa98ec187944b65d0eaebc5bd7e352e59083a)
+#   board.toml                        board facts; anything measured as a layout but not
+#                                     proven on hardware is tagged in its [provenance] table
+#   docs/device.md                    measured value -> exact command, per row
+#   evidence/                          raw adb output (props, dt-values)
+#
+# `summary` and the measured values are facts about a board that has never
+# booted UniXNU. Nothing here claims a working port.
+
+[[device]]
+# slug — also names both device pages: docs/devices/opd2511.md,
+# docs/zh/devices/opd2511.md
+name = "opd2511"
+
+# submitter-owned repo, deliberately not under the UniXNU org: code, board data
+# and evidence live here, upstream keeps only this record and the pages.
+repository = "zhang1240/UniXNU-opd2511"
+
+# marketing name + model number; the board slug already appears in `board`
+title = "OPPO Pad 5 Pro (OPD2511)"
+title_zh = "OPPO Pad 5 Pro（OPD2511）"
+
+format = 2
+
+# "link": the record points at a device page written for it. (The alternative,
+# "preserve", is for records whose page predates the record; most records use
+# "link".) Confirm against the current file before merging.
+legacy_page = "link"
+
+# ro.soc.model on the device. SM8850P, not SM8850 — keep the "P".
+soc = "SM8850P"
+
+# One line, rendered under the title. This is the honest state, not a teaser.
+summary = "Bring-up: board facts measured over adb; UEFI not built, XNU never booted"
+
+# GitHub repository id and the exact commit the site should render. Both read
+# from the public API on 2026-12-15, not typed from memory.
+repository_id = 1497445388
+revision = "17daa98ec187944b65d0eaebc5bd7e352e59083a"
+
+# board slug, equal to board.toml [board].kit.
+# (ro.product.device is OP6546L1; that value stays in the device repo, it is not
+# part of this record's schema.)
+board = "opd2511"
+
+# The profile the other SM8850 ports use — 126 records in devices.toml name this
+# exact string. Still not exercised on this board: the payload has never run here.
+os_profile = "ipados-17.7.11-21H461"
+
+# Only what the device repo actually wires today (board.toml [firmware].packages:
+# {tree}/drivers/DarwinBoot plus the platform/UEFI packages). All four are
+# registered in upstream components.toml. No UFS, GPU, panel, input or power
+# component is claimed: none of them is implemented or measured on this board.
+components = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
+
+# bring-up: record and repo exist, nothing boots. Same state as `amethyst`.
+record_state = "missing"
