@@ -1,0 +1,56 @@
+# SM8850（canoe）SoC 地址实测（2026-12-15 18:45–18:55 Asia/Shanghai）
+# 全部来自真机 /proc/device-tree（root 读，只读），od -tx4 按主机小端打印大端 DT 单元，读时倒字节序。
+# 这是"我们手里已经有什么"的清单；缺的项在 docs/soc-support.md §3 标 TODO(measure)。
+
+# --- TLMM（pinctrl） ---
+$ adb shell "su -c 'cat /proc/device-tree/soc/pinctrl@f000000/reg | od -An -tx4'"
+    00000000    0000000f    00000000    00202000
+# compat: qcom,canoe-tlmm -> base 0xF000000, size 0x202000
+
+# --- GCC（主时钟控制器） ---
+$ adb shell "su -c 'cat /proc/device-tree/soc/clock-controller@100000/reg | od -An -tx4'"
+    00000000    00001000    00000000    00421f00
+# compat: qcom,canoe-gcc -> base 0x100000, size 0x1F4200
+
+# --- UFS PHY ---
+$ adb shell "su -c 'cat /proc/device-tree/soc/ufsphy_mem@1d80000/reg | od -An -tx4'"
+    00000000    0000d801    00000000    00200000
+# compat: qcom,ufs-phy-qmp-v4-canoe -> base 0x1D80000, size 0x2000
+
+# --- UFS 控制器（含 ICE / MCQ） ---
+$ adb shell "su -c 'cat /proc/device-tree/soc/ufshc@1d84000/reg | od -An -tx4'"
+    00000000    0040d801    00000000    00300000
+    00000000    0080d801    00000000    00800100
+    00000000    0050da01    00000000    00200000
+    00000000    0040da01    00000000    10000000
+# compat: qcom,ufshc
+#   0x1D84000 len 0x3000 (HC) / 0x1D88000 len 0x18000 (ICE) /
+#   0x1DA5000 len 0x2000 (MCQ) / 0x1DA4000 len 0x10 (MCQ-VS)
+
+# --- PDC（中断控制器） ---
+$ adb shell "su -c 'cat /proc/device-tree/soc/interrupt-controller@b220000/reg | od -An -tx4'"
+    00000000    0000220b    00000000    00000100
+    00000000    f0009617    00000000    f4000000
+# compat: qcom,canoe-pdc, qcom,pdc -> 0xB220000 len 0x10000（pcie-pdc 在 0xB370000）
+
+# --- RPMh RSC（Apps） ---
+$ adb shell "su -c 'cat /proc/device-tree/soc/rsc@18900000/reg | od -An -tx4'"
+    00000000    00009018    00000000    00000100
+    00000000    00009118    00000000    00000100
+    00000000    00009218    00000000    00000100
+# compat: qcom,rpmh-rsc -> 0x18900000 / 0x18910000 / 0x18920000，各 0x10000
+
+# --- UART（chosen stdout-path） ---
+$ adb shell "su -c 'cat /proc/device-tree/chosen/stdout-path'"
+/soc/qcom,qupv3_1_geni_se@ac0000/qcom,qup_uart@a9c000:115200n8
+# QUPv3_1 GENI SE 基址 0xAC0000（size 0x2000），调试串口 uart@0xA9C000，115200n8
+# 其余 GENI SE：0x8C0000 / 0x9C0000（I2C）/ 0x19C0000 / 0x1AC0000（各 0x2000）
+
+# --- 其它从同一 DT dump 解出的 SM8850 地址（同文件结构，未逐条再 adb 复核） ---
+#   display: dispcc 0x9BA2000, dsi_ctrl 0x9AC0000, mdss mdp 0x9800000, disp-crm 0x9BC3000
+#   camera : camcc 0x956D000, cam-crm 0x9548000
+#   gpu    : gpucc 0x3D90000, kgsl-smmu 0x3DA0000
+#   video  : videocc 0x20F0000, evacc 0x24F0000
+#   spmi   : 0xC426000 / 0xC437000；pmic-arb-debug 0x11314000
+#   mpm2 sleep counter 0xC221000；llcc-pmu 0x31095000；cpucp 0x18830000
+#   GIC 0x17000000 / 0x17080000 和 timer 19.2 MHz 已在 evidence/2026-12-15-adb-dt-values.txt

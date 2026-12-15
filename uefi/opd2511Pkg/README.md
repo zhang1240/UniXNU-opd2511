@@ -35,12 +35,19 @@ which is why that file is part of the overlay rather than of this directory.
 
 ## The two things that decide whether this can ever work
 
-1. **There is no SM8850 SoC package upstream.** `Silicon/Qualcomm/` has Pakala
-   (SM8750), Waipio, Kaanapali, Lahaina and others; `canoe` does not appear in the
-   tree at all. `opd2511.dsc` includes `PakalaPkg/PakalaPkg.dsc.inc` as a
-   placeholder. A build produced that way is an SM8750 firmware built for an
-   SM8850P board — treat any output as a toolchain exercise, never as a candidate
-   to boot.
+1. **There is no SM8850 SoC package upstream**, so this repository ships one:
+   `uefi/CanoePkg/` (4 files, derived from `PakalaPkg` at Mu-Silicium 0842714).
+   `opd2511.dsc` now `!include`s `CanoePkg/CanoePkg.dsc.inc`, and the workflow
+   overlays `uefi/CanoePkg -> Mu-Silicium/Silicon/Qualcomm/CanoePkg`.
+   What changed from PakalaPkg: GIC distributor/redistributor PCDs to the measured
+   **0x17000000 / 0x17080000** (Pakala's 0x16000000 / 0x16080000 was the SM8750
+   value), `PcdCoreCount = 8` / `PcdClusterCount = 2` (measured), SMBIOS part
+   number `SM8850P` (measured). What is still **unverified**: ACPI OEM id
+   ("CANOE   ", revision 0x8850 — chosen), SMBIOS model string (marketing name),
+   PlatformSec's MDP SIDs (0x800/0x801/0x804 are still Pakala's), and the
+   assumption that QcomPkg/SiliciumPkg are SoC-agnostic on SM8850P (grep says so;
+   no boot has confirmed it). The previous Pakala-built FD crashed after BootShim
+   in the one hardware attempt; whether the GIC PCD alone was the cause is untested.
 2. **No vendor DXE drivers.** Display, storage, input and power drivers for this
    board live in Qualcomm's BSP; Mu-Silicium gets them from the `Binaries`
    submodule, which has no OPPO set. With those lines removed, the firmware volume

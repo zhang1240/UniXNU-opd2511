@@ -137,12 +137,19 @@ jobs:
           mkdir -p Mu-Silicium/Platforms/Oppo
           # Source of truth is the device-repo checkout at UniXNU-opd2511/, not the
           # workspace root (which holds UniXNU/ and Mu-Silicium/ at this stage).
+          # Three overlays, all authored here, none modifying upstream Mu-Silicium:
+          #   uefi/opd2511Pkg -> Platforms/Oppo/opd2511Pkg            (the platform)
+          #   uefi/opd2511.toml -> Resources/Configs/opd2511.toml     (boot-shim/FD/bootimg)
+          #   uefi/CanoePkg -> Silicon/Qualcomm/CanoePkg              (SM8850 SoC shim;
+          #     upstream has no SM8850 package, see CanoePkg.dsc.inc)
           cp -a UniXNU-opd2511/uefi/opd2511Pkg Mu-Silicium/Platforms/Oppo/opd2511Pkg
           cp -a UniXNU-opd2511/uefi/opd2511.toml Mu-Silicium/Resources/Configs/opd2511.toml
+          cp -a UniXNU-opd2511/uefi/CanoePkg Mu-Silicium/Silicon/Qualcomm/CanoePkg
           test -f Mu-Silicium/Platforms/Oppo/opd2511Pkg/opd2511.dsc
           test -f Mu-Silicium/Resources/Configs/opd2511.toml
+          test -f Mu-Silicium/Silicon/Qualcomm/CanoePkg/CanoePkg.dsc.inc
           echo "overlaid:"
-          find Mu-Silicium/Platforms/Oppo -type f | sort
+          find Mu-Silicium/Platforms/Oppo Mu-Silicium/Silicon/Qualcomm/CanoePkg -type f | sort
 
       - name: Install EDK II prerequisites
         run: |

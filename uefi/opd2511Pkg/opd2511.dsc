@@ -6,11 +6,15 @@
 # with this board's measured values, and every adaptation that is NOT measured is
 # marked TODO with the reason.
 #
-# THE BIG ONE: upstream has no SM8850 SoC package. Silicon/Qualcomm/ carries
+# THE SoC LAYER: upstream has no SM8850 SoC package. Silicon/Qualcomm/ carries
 # Pakala (SM8750), Waipio, Kaanapali, Lahaina and others; the string "canoe" does
-# not appear anywhere in the tree. The include below therefore pulls SM8750's SoC
-# layer into an SM8850P board. That is a placeholder, not an equivalence, and it is
-# the first thing to replace with a real Silicon/Qualcomm/CanoePkg.
+# not appear in the tree. This port therefore ships its own `uefi/CanoePkg`
+# (derived from PakalaPkg; GIC PCDs moved to the measured 0x17000000/0x17080000,
+# 8 cores / 2 clusters, SM8850P part number; see CanoePkg.dsc.inc for what is
+# measured vs TODO) and the workflow overlays it into Silicon/Qualcomm/CanoePkg.
+# Still unverified: PlatformSec MDP SIDs (Pakala's), ACPI OEM id/revision, SMBIOS
+# model string, and whether the rest of QcomPkg/SiliciumPkg is truly SoC-agnostic
+# on SM8850P — that is a claim from grep, not from a boot.
 #
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 ##
@@ -28,9 +32,10 @@
   USE_CUSTOM_DISPLAY_DRIVER      = 0
 
   #
-  # TODO(soc): PakalaPkg is SM8750. SM8850P is not represented upstream at all.
+  # CanoePkg is this repo's SM8850 SoC shim (overlaid into Silicon/Qualcomm/ by
+  # the workflow), derived from PakalaPkg with SM8850P values.
   #
-  !include PakalaPkg/PakalaPkg.dsc.inc
+  !include CanoePkg/CanoePkg.dsc.inc
 
 [PcdsFixedAtBuild]
   #

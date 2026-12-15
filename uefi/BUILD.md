@@ -136,6 +136,15 @@ here — that is the point of writing it now, before the package exists.
   why `board.toml` went back to schema 1: schema 2 needs a shared SoC repo that does
   not exist publicly yet. macOS remains the target OS (`macos-27.3-26C5035r`), chosen
   at payload time.
+- Hardware attempt after that build (reported by the coordinator): boot.img from
+  run 49514669829 was flashed to `boot_a`; ABL showed the OPPO logo, then black,
+  then the unit fell into EDL, and long-press power booted slot B (stock Android).
+  So ABL accepts our boot.img, and BootShim+UEFI died — consistent with the FD
+  being a Pakala (SM8750) build (GIC 0x16000000/0x16080000) on an SM8850P board.
+- **SM8850 SoC shim added**: `uefi/CanoePkg/` (derived from PakalaPkg: measured
+  GIC 0x17000000/0x17080000, 8 cores / 2 clusters, SM8850P part number), overlaid
+  as `Silicon/Qualcomm/CanoePkg` and `!include`d by `opd2511.dsc`. Not yet built or
+  run; SIDs, ACPI OEM id and SMBIOS model string remain TODO(verify).
 
 ## 7. If the runner also fails
 
