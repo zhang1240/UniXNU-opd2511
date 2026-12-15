@@ -1,0 +1,65 @@
+# adb 采集原始输出（2026-12-15 15:36–15:40, Asia/Shanghai）
+# 用途：docs/device.md 里标注 "实测" 的每一行都能在这里找到出处。
+
+$ adb devices -l
+List of devices attached
+<serial-redacted>               device product:OPD2511 model:OPD2511 device:OP6546L1 transport_id:1
+
+$ adb shell getprop ro.product.model
+OPD2511
+$ adb shell getprop ro.product.device
+OP6546L1
+$ adb shell getprop ro.board.platform
+canoe
+$ adb shell getprop ro.soc.model
+SM8850P
+$ adb shell getprop ro.vendor.oplus.market.name
+OPPO Pad 5 Pro
+$ adb shell getprop ro.build.display.id
+OPD2511_16.0.9.401(CN01)
+$ adb shell getprop ro.build.version.oplusrom
+V16.1.0
+$ adb shell getprop ro.build.version.release
+16
+$ adb shell getprop ro.boot.verifiedbootstate
+orange
+$ adb shell getprop ro.boot.boot_devices
+soc/1d84000.ufshc
+$ adb shell getprop ro.product.cpu.abi
+arm64-v8a
+$ adb shell getprop ro.build.fingerprint
+OPPO/OPD2511/OP6546L1:16/BP2A.250605.015/B.1f29c05_5501c4_531a26:user/release-keys
+
+$ adb shell wm size
+Physical size: 2400x3392
+$ adb shell wm density
+Physical density: 420
+
+$ adb shell cat /proc/meminfo | head -1
+MemTotal:       15792500 kB
+
+$ adb shell dumpsys SurfaceFlinger | grep -m1 GLES
+GLES: Qualcomm, Adreno (TM) 840, OpenGL ES 3.2 V@0842.41 (GIT@8cfe428358, I8188c84bfe, 1777522173) (Date:04/30/26)
+$ adb shell cat /sys/class/kgsl/kgsl-3d0/gpu_model
+Adreno840v2
+
+$ adb shell dumpsys input | grep -E "^\s+[0-9]+: |Classes:" | head -6
+    3: touchpanel_pen
+      Classes: KEYBOARD | TOUCH
+    5: touchpanel
+      Classes: KEYBOARD | TOUCH | TOUCH_MT
+
+$ adb shell ls /sys/bus/platform/devices | grep -E "ufshc|spi"
+1a80000.spi
+1d84000.ufshc
+
+# 可读性边界（不是权限绕过，只是记录现状）
+$ adb shell ls /proc/device-tree/reserved-memory
+#address-cells #size-cells adsp_heap_region ... gunyah_hyp_region@80000000 ... qseecom_region ...
+$ adb shell ls /proc/device-tree/soc
+ls: /proc/device-tree/soc: Permission denied
+$ adb shell ls -l /proc/device-tree/qcom,msm-id
+ls: /proc/device-tree/qcom,msm-id: Permission denied
+
+# 结论：reserved-memory 可读但节点名带地址、内容有限；msm-id/board-id/soc 节点对 shell 不可读，
+# 因此 DT 级别的板级值必须从固件包的 dtb/dtbo 里取。

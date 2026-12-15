@@ -1,0 +1,21 @@
+# 迷你样例：给 tests/upstream/test_devices_toml.py 自测用，不是真实设备记录。
+
+[[device]]
+name = "opd2511"
+repository = "your-account/UniXNU-opd2511"
+title = "OPPO Pad 5 Pro (OPD2511)"
+title_zh = "OPPO Pad 5 Pro（OPD2511）"
+format = 2
+soc = "SM8850P"
+board = "opd2511"
+os_profile = "ipados-17.7.11-21H461"
+components = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
+record_state = "missing"
+
+[[device]]
+name = "lafa"
+repository = "ky554640/UniXNU-lafa"
+title = "realme GT8 Pro (lafa) RMX5200: UniXNU bring-up"
+format = 1
+soc = "SM8850"
+board = "lafa"

@@ -1,0 +1,24 @@
+# 采集 2026-12-15 16:44 (Asia/Shanghai)，设备 OPD2511，序列号已隐去。只读：dmesg 里内核应用模式时打印的时序。
+
+# cmd: adb shell "su -c 'dmesg | grep \"dsi_display_set_mode \[msm_drm\]\"'"
+# 120 Hz: htotal = 3392+64+100+104 = 3660, vtotal = 2400+2+272+26 = 2700
+#  60 Hz: htotal 同上 3660, vtotal = 2400+2+272+2726 = 5400
+# 两档 pclk = htotal*vtotal*fps 完全相同 = 1,185,840,000 Hz —— 这是这两个字段确实是真时序的最强内证（60 Hz 靠 VFP 展开维持同一 pclk）
+# 注意 clk_rate=1364039570 是每 lane 比特率(byteclk*8)，不是 pclk；见下"不自洽"一节
+htotal 3660 vtotal120 2700 vtotal60 5400 pclk 1185840000 pclk60 1185840000 equal True
+pclk*24/4lanes Gbps 7.11504 measured per lane Gbps 1.36403957 ratio 5.216153663342772
+
+# 说明：ring buffer 已滚掉上面那批行（16:44 再 grep 已无输出），下面这段是从本次会话 16:24 落盘的
+#   evidence/panel/2026-12-15-panel-dmesg.txt 里原样摘出的同一批行（同一次 dmesg），不是重打：
+
+[326082.270224] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=60, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=2726
+[326082.537813] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=120, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=26
+[326086.578636] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=60, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=2726
+[326092.539480] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=120, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=26
+[326379.948013] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=120, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=26
+[326384.262221] [drm:dsi_display_set_mode [msm_drm]] [msm-dsi-info]: mdp_transfer_time=0, hactive=3392, vactive=2400, fps=60, h_skew=0, clk_rate=1364039570, h_sync_width=64,				h_front_porch=100, h_back_porch=104, v_back_porch=272, v_sync_width=2, v_front_porch=2726
+
+# 不自洽（必须写明，不许糊过去）：
+#   若按 4 lane、24bpp 算，pclk 1,185,840,000 Hz 需要 4 x 7.115 Gbps；而 clk_rate/byteclk*8 只给出每 lane 1.364 Gbps。
+#   两者差 5.2 倍。方向只有 DSC 压缩能解释，但 5.2:1 超出 DSC 常见的 3:1(8bpp)，说明 bpp 或 lane 数至少有一个不是我假设的 4 lane/24bpp。
+#   因此本文件只承载：7 个时序字段 + htotal/vtotal/pclk 的算术。bpp、压缩比、DSC slice 几何仍归"未知"。

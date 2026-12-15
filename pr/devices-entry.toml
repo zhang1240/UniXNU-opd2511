@@ -1,0 +1,57 @@
+# UniXNU devices.toml — new [[device]] record for the OPPO Pad 5 Pro.
+#
+# HOW TO APPLY: append this block to the end of upstream `devices.toml`.
+# Field set and order follow existing format-2 records in that file.
+# `schema_version = 2` is already at the top of that file and is not repeated.
+#
+# WHERE THE VALUES COME FROM: the public device repo
+# (https://github.com/zhang1240/UniXNU-opd2511, GitHub id 1497445388) —
+# board.toml, docs/device.md and evidence/. Nothing here is a hardware result:
+# the board has never booted UniXNU.
+
+[[device]]
+# slug — also names both device pages: docs/devices/opd2511.md,
+# docs/zh/devices/opd2511.md
+name = "opd2511"
+
+# submitter-owned repo, deliberately not under the UniXNU org.
+repository = "zhang1240/UniXNU-opd2511"
+
+# marketing name + model number; the board slug already appears in `board`
+title = "OPPO Pad 5 Pro (OPD2511)"
+title_zh = "OPPO Pad 5 Pro（OPD2511）"
+
+format = 2
+
+# ro.soc.model on the device. SM8850P, not SM8850 — keep the "P".
+soc = "SM8850P"
+
+# One line, rendered under the title. The honest state, not a teaser.
+summary = "Bring-up: board facts measured over adb; UEFI not built, XNU never booted"
+
+# GitHub repository id. Stable across commits, unlike the revision.
+repository_id = 1497445388
+
+# Device repo commit this record describes: the content commit that adds the
+# measured board data, boot-image layout and dual-boot notes. This record file
+# itself is the only thing added after it.
+revision = "674a02621b1ec7f7b4d2b09138b6cdb824083065"
+
+# board slug, equal to board.toml [board].kit.
+# (ro.product.device is OP6546L1; that value stays in the device repo, it is not
+# part of this record's schema.)
+board = "opd2511"
+
+# TARGET OS: macOS (user's choice). The exact profile string is verified against
+# upstream's profile list: `macos-27.3-26C5035r` is the only macOS profile in
+# UniXNU/UniXNU `profiles/os/` as listed on 2026-12-15. Never exercised on this
+# board — nothing has booted here, on macOS or iPadOS.
+os_profile = "macos-27.3-26C5035r"
+
+# Only what the device repo actually wires today (board.toml [firmware].packages:
+# {tree}/drivers/DarwinBoot plus the platform/UEFI packages). No UFS, GPU, panel,
+# input or power component is claimed: none is implemented or measured here.
+components = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
+
+# bring-up: the record and the repo exist, nothing boots yet.
+record_state = "missing"

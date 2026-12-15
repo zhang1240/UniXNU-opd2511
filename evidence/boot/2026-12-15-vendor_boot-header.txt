@@ -1,0 +1,63 @@
+# vendor_boot 头与 DTB 数量（2026-12-15 16:33–16:36 Asia/Shanghai），读 vendor_boot_b
+# 只读。DTB 区只在主机临时目录里扫一遍就删掉，仓库里没有厂商二进制。
+
+$ adb shell "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=4096 count=1 2>/dev/null | od -An -tx1 -N 64'"
+ 56 4e 44 52 42 4f 4f 54 04 00 00 00 00 10 00 00
+ 00 80 00 00 00 00 00 01 f5 ed 1e 01 76 69 64 65
+ 6f 3d 76 66 62 3a 36 34 30 78 34 30 30 2c 62 70
+ 70 3d 33 32 2c 6d 65 6d 73 69 7a 65 3d 33 30 37
+
+$ adb shell "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=1 skip=2064 count=64 2>/dev/null | od -An -tx1'"
+ 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00
+ 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+ 50 08 00 00 c8 3c 74 00 00 00 f0 01 00 00 00 00
+ 6c 00 00 00 01 00 00 00 6c 00 00 00 0e 01 00 00
+
+# 解码（v4，小端；偏移按头里 header_size 取）：
+#   0  magic                 "VNDRBOOT"
+#   8  header_version        4
+#  12  page_size             0x1000 = 4096
+#  16  kernel_addr           0x00008000        <- v4 已废弃字段，不是 load_base
+#  20  ramdisk_addr          0x01000000
+#  20  vendor_ramdisk_size   0x011EEDF5 = 18804213 = 17.933 MiB（占 4591 页；旧稿写 18803701，抄错）
+#  24  cmdline[2048]         以 "video=vfb:640x400,bpp=32,memsize=307…" 开头
+# 2096  header_size           0x850 = 2128      <- AOSP v4 结构 2124，出厂头多 4 字节
+# 2100  dtb_size              0x00743CC8 = 7617736
+# 2104  dtb_addr              0x0000000001F00000
+# 2112  ramdisk_table_size    108
+# 2116  ramdisk_entry_num     1
+# 2120  ramdisk_entry_size    108
+# 2124  bootconfig_size       270
+#
+# 注意：按 AOSP v4 结构体算，cmdline 之后到头的末尾是 2124 字节，本机 header_size 是 2128，
+# 所以上面的偏移是实测出来的自洽读法（dtb_size 与下述扫描结果对得上，证明读法没错）。
+
+# DTB 区起始偏移 = 4096 + ceil(18804213/4096)*4096 = 4096 + 4591*4096 = 18808832
+$ adb shell "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=4096 skip=4592 count=1 2>/dev/null | od -An -tx1 -N 40'"
+ d0 0d fe ed 00 07 45 96 00 00 00 38 00 06 a8 50
+ 00 00 00 28 00 00 00 11 00 00 00 10 00 00 00 00
+ 00 00 9d 46 00 06 a8 18
+# FDT magic d00dfeed，totalsize 0x00074596 = 476566。
+
+# 扫整个 dtb_size 区（主机侧，扫完即删）：
+#   adb exec-out "su -c 'dd if=/dev/block/by-name/vendor_boot_b bs=4096 skip=4592 count=1860'" > <temp>
+#   python -c "…find(b'\xd0\x0d\xfe\xed')…，逐个读 totalsize 往后走…"
+# 结果：14 个 FDT 首尾相接，长度合计 7617736 = 头里的 dtb_size（差值 0）。
+   0  off 0x000000  size 476566
+   1  off 0x074596  size 467205
+   2  off 0x0E669B  size 548384
+   3  off 0x16C4BB  size 531030
+   4  off 0x1EDF11  size 534924
+   5  off 0x27089D  size 530211
+   6  off 0x2F1FC0  size 580463
+   7  off 0x37FB2F  size 574948
+   8  off 0x40C113  size 580413
+   9  off 0x499C50  size 574928
+  10  off 0x526220  size 536369
+  11  off 0x5A9151  size 536622
+  12  off 0x62C17F  size 575579
+  13  off 0x6B89DA  size 570094
+# 校验：每块起点 = 上一块起点 + 上一块 totalsize；最后一块结束正好是 0x743CC8 = dtb_size。
+
+# 结论：「14 个 DT」= vendor_boot 里拼接的 FDT 个数，实测 14，可复现。
+# kernel_addr(0x8000) 与 board.toml 的 load_base(0xC7800000) 是两个概念，不互相印证。

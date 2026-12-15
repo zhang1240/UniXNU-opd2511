@@ -1,0 +1,188 @@
+# 板级 DT / iomem 实测记录（2026-12-15 16:12–16:20 Asia/Shanghai）
+#
+# 用途：board.toml 里 [platform].msm_id / board_id / compatible、[panel]、[touch]、
+#       bootimg.load_base、payload.dram_size、payload.adt.owned_memory_size 的出处。
+#
+# 为什么用 root：qcom,msm-id / qcom,board-id / soc 节点对 shell 用户是 Permission denied
+# （见 evidence/2026-12-15-adb-props.txt 末尾），必须 adb shell "su -c '...'"。
+#
+# 这里只留“解出来的事实 + 产生它的命令”，不粘贴 40 MB 的 DT。
+# 设备序列号在本文件中替换为 <redacted>，其余内容原样。
+# 注意：msm-id / board-id 是 DT 里的大端 32 位单元，od -tx4 按主机小端打印，所以
+#       0x00000295 显示为 95020000，读的时候要按字节倒过来。
+
+# --- compatible ---
+$ adb shell "su -c 'cat /proc/device-tree/compatible' | od -c"
+0000000   q   c   o   m   ,   c   a   n   o   e   -   m   t   p  \0   q
+0000020   c   o   m   ,   c   a   n   o   e  \0   q   c   o   m   ,   c
+0000040   a   n   o   e   p   -   m   t   p  \0   q   c   o   m   ,   c
+0000060   a   n   o   e   p  \0   q   c   o   m   ,   m   t   p  \0
+0000077
+
+# 结论：根 compatible 列表 = qcom,canoe-mtp / qcom,canoe / qcom,canoep-mtp /
+#       qcom,canoep / qcom,mtp。board.toml 取 qcom,canoep-mtp（canoe 的 P 变体，SM8850P）。
+
+# --- model ---
+$ adb shell "su -c 'cat /proc/device-tree/model'"
+Qualcomm Technologies, Inc. Canoe MTP,iceland
+
+# --- msm-id ---
+$ adb shell "su -c 'cat /proc/device-tree/qcom,msm-id | od -An -tx4'"
+    95020000    00000200    94020000    00000100
+    94020000    00000200    94020001    00000100
+    95020000    00000100    95020001    00000100
+    94020001    00000200    95020001    00000200
+
+# 结论：首单元 95020000 --字节倒序--> 0x00000295，即 msm-id = 0x295（列表里还有 0x294 的
+#       canoe 兄弟平台条目，说明这是一张合并 DT）。
+
+# --- board-id ---
+$ adb shell "su -c 'cat /proc/device-tree/qcom,board-id | od -An -tx4'"
+    08000000    00000000
+
+# 结论：board-id = 0x8，subtype = 0x0。
+
+# --- bootargs ---
+# 节选：只留板级/面板/触控参数
+$ adb shell "su -c 'cat /proc/device-tree/chosen/bootargs'"
+oplusboot.prjname=25926
+oplusboot.serialno=<redacted>
+device_info.ddr_info=1|10|0|6|16
+oplusboot.sku=23
+oplusboot.verifiedbootstate=orange
+msm_drm.dsi_display0=qcom,mdss_dsi_panel_XN251_P_D_A0024_vid:PanelID-0x00AC8000:PanelSN-0x0000000000000000:PcbVersion-0x28:
+oplus_sensor_deviceinfo.dsi_display0=mdss_dsi_panel_XN251_P_D_A0024_vid:PanelID-0x00AC8000:
+oplus_bsp_tp_custom.dsi_display0=mdss_dsi_panel_XN251_P_D_A0024_vid:novatek,nf_nt36536
+touch_panel0=0:novatek,nf_nt36536:
+
+# 结论：面板型号 XN251_P_D_A0024，驱动名带 _vid 后缀（video mode），
+#       PanelID 0x00AC8000，PcbVersion 0x28，触控 novatek,nf_nt36536。
+
+# --- resolution ---
+$ adb shell wm size
+Physical size: 2400x3392
+
+# --- iomem ---
+$ adb shell "su -c 'cat /proc/iomem'"
+c4800000-d77fffff : System RAM
+  c7800000-c988ffff : Kernel code
+  c9890000-c9d0ffff : reserved
+  c9d10000-ca00ffff : Kernel data
+  ce7fe000-ce7fffff : reserved
+  ce800000-d5ffffff : reserved
+  d609b000-d625efff : reserved
+  d629c000-d77fffff : reserved
+d79c0000-d79fffff : System RAM
+d7c00000-d7ffffff : System RAM
+e25a0000-ff7fffff : System RAM
+  e2c00000-f77fffff : reserved
+  f7c00000-ff2fffff : reserved
+  ff400000-ff7fffff : reserved
+
+# 结论（算术）：
+#   load_base = c7800000（"Kernel code" 起点，实测，不推断）
+#   从 load_base 往下找第一条“持久”保留段（不属当前 Linux 内核映像的 reserved）：
+#     Kernel code  c7800000-c988ffff
+#     reserved     c9890000-c9d0ffff   <- 夹在 code 与 data 之间，属于同一个内核映像
+#     Kernel data  c9d10000-ca00ffff
+#     reserved     ce7fe000-ce7fffff   <- 第一条不属内核映像的，算“持久”
+#   连续空闲 = ce7fe000 - c7800000 = 0x6FE0000（111.875 MiB）
+#   向下取 2 MiB 对齐 = 0x6E00000（110 MiB），窗口 c7800000..ce5fffff
+#     -> payload.dram_size = payload.adt.owned_memory_size = 0x6E00000
+#   两者都标“实测窗口，硬件未验证”，不标实测。
+#
+# 易错点：c7800000 + 0x7000000 = ce800000，会把 ce7fe000 这段包进去，所以 0x7000000 是错的。
+# ce7fe000 和 ce800000-d5ffffff 两条在 /proc/iomem 里名字就叫 "reserved"，在 DT 的
+# reserved-memory 里找不到对应节点，因此不知道是谁的；按“不是自己的”处理，不得算进窗口。
+
+# --- dt-memory-reg（离线 DT dump 的交叉验证，非 adb 命令） ---
+# 来源：离线解出的 /proc/device-tree 全量副本（dump 目录，本机路径不入库）
+# 解码命令（在 dump 根目录执行，#address-cells=2、#size-cells=2）：
+#   python -c "import struct;b=open('memory/reg','rb').read();v=struct.unpack('>'+'I'*(len(b)//4),b);\
+#     print([(hex((v[i]<<32)|v[i+1]),hex((v[i+2]<<32)|v[i+3])) for i in range(0,len(v),4)])"
+# 第 5 段：地址 0xc4800000，长度 0x13000000 —— 与上面 /proc/iomem 的 System RAM 段一致。
+
+# --- soc_id ---
+$ adb shell "su -c 'cat /sys/devices/soc0/soc_id; cat /sys/devices/soc0/machine'"
+661
+CANOEP
+# 661 = 0x295，与 DT 的 qcom,msm-id 首单元一致；machine = CANOEP（canoe 的 P 变体）。
+
+# --- gic ---
+# 注意：这一节只写 iomem 的原始十六进制（不带 0x 前缀），因为 tests/test_addresses.py
+# 会扫描仓库里 0x170xxxxx 的字面量，逐字复制会把它弄红。
+$ adb shell "su -c 'grep -E GICD /proc/iomem; grep -E GICR /proc/iomem'"
+17000000-1700ffff : GICD
+17080000-1727ffff : GICR
+
+$ adb shell "su -c 'cat /proc/device-tree/soc/interrupt-controller@17000000/reg | od -An -tx4'"
+    00000000    00000017    00000000    00000100
+    00000000    00000817    00000000    00002000
+# 按大端读：reg = (17000000, 10000), (17080000, 200000)。
+
+$ adb shell "su -c 'cat /proc/device-tree/soc/interrupt-controller@17000000/redistributor-stride | od -An -tx4'"
+    00000000    00000400
+# 大端 0x40000（256 KiB）× 8 核 = 0x200000，与 GICR 的 2 MiB 对得上。
+
+$ adb shell "su -c 'cat /proc/device-tree/soc/interrupt-controller@17000000/compatible'"
+arm,gic-v3
+
+# --- timebase ---
+$ adb shell "su -c 'cat /proc/device-tree/soc/timer/clock-frequency | od -An -tx4'"
+    00f82401
+# 大端 0x0124F800 = 19200000 Hz = 19.2 MHz。
+
+# --- memblock-reserved（这几段到底有没有主人） ---
+$ adb shell "su -c 'cat /dev/scene/debug/memblock/reserved'"
+   0: 0x0000000081ce4000..0x0000000081cf3fff    0 NONE
+   2: 0x00000000c7800000..0x00000000c988ffff    0 NONE
+   3: 0x00000000c9d10000..0x00000000ca00ffff    0 NONE
+   4: 0x00000000ce7fe440..0x00000000ce7fffcf    0 NONE
+   5: 0x00000000ce800000..0x00000000d5ffffff    0 NONE
+
+# 结论：debugfs 的 memblock 记录对这几段只写 "NONE" —— 没有 region 名字，也没有子分配者。
+# 所以 ce7fe000 与 ce800000-d5ffffff 的归属在设备上就查不到，只能按“不是我们的”处理；
+# 这也意味着不能凭“没名字”就去“回收”它们。
+# 另注意 4 号：ce7fe440..ce7fffcf 不是页对齐的，说明它是一段具体数据区，不是整页的 pool。
+
+# --- reserved-memory-pools ---
+# 问：iomem 里 ce7fe000 / ce800000-d5ffffff 那几条 "reserved" 是谁的？
+# 答：不是固件永久保留区，是 DT 里按 size + alloc-ranges 现场摆放的内核池。
+#
+# 节点数：/proc/device-tree/reserved-memory 共 72 个条目，其中 5 个是节点自身属性
+# （#address-cells / #size-cells / name / phandle / ranges），子节点 67 个，
+# 与离线 DT dump 的 67 个目录名字逐字对得上。
+$ adb shell "su -c 'ls /proc/device-tree/reserved-memory | wc -l'"
+72
+#
+# 67 个子节点里 15 个没有 reg；其中 14 个带 size + alloc-ranges，合计 0x1e841000 = 488.3 MiB。
+# 两个示例（其余 12 个同一形状）：
+$ adb shell "su -c 'cat /proc/device-tree/reserved-memory/non_secure_display_region/size | od -An -tx4'"
+    00000000    0000800c
+$ adb shell "su -c 'cat /proc/device-tree/reserved-memory/non_secure_display_region/alloc-ranges | od -An -tx4'"
+    00000000    00000000    00000000    ffffffff
+# 大端读：size = 0x0C800000 = 200 MiB；alloc-ranges = 0x0..0xFFFF_FFFF，即可摆在 32 位 DRAM 任意处。
+$ adb shell "su -c 'cat /proc/device-tree/reserved-memory/linux,cma/size | od -An -tx4'"
+    00000000    00004002
+# 大端读：0x02400000 = 36 MiB。
+#
+# 全量清单（size，大端已换算）：
+#   non_secure_display_region 200 MiB   dump_mem_region 94 MiB（alloc-ranges 限 4 GiB 以上）
+#   linux,cma 36 MiB                    cnss_wlan_region 32 MiB
+#   qseecom_ta_region 32 MiB            qseecom_region 20 MiB
+#   qmc_dma_region 16 MiB               sp_region 16 MiB
+#   va_md_mem_region 16 MiB             adsp_heap_region 12 MiB
+#   vm_comm_mem_region 8 MiB            cdsp_eva_region 4 MiB
+#   ramoops-region 2.25 MiB             debug_kinfo_region 4 KiB
+# 旁证：这些池确实很大——本机 CMA 总量就是这个量级：
+$ adb shell "su -c 'grep CmaTotal /proc/meminfo'"
+CmaTotal:         643072 kB
+#
+# 结论：iomem 里那几条 "reserved" 是这些池被摆放之后的落点（具体哪段对哪个节点未逐一对上），
+# 不是“无主”内存；所以既不能当自有内存声明，也不能在启动时“回收”。
+
+# --- kaslr ---
+$ adb shell "su -c 'cat /proc/device-tree/chosen/kaslr-seed | od -An -tx1'"
+ 00 00 00 00 00 00 00 00
+# kaslr-seed 是 8 字节且全 0（无熵），/proc/cmdline 里也没有 nokaslr；
+# 结论：本机内核落点 0xC7800000 是确定的、可复现的，不是每次随机。

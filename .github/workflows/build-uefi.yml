@@ -1,0 +1,268 @@
+# Build SILICIUM_UEFI.fd for opd2511 on a GitHub runner.
+#
+# LOCATION MATTERS: GitHub only discovers workflow files under
+# `.github/workflows/`. This file lives there so it appears in the Actions tab and
+# `workflow_dispatch` works. Do not copy it back into `uefi/` — one copy or none.
+#
+# WHY THIS WORKFLOW EXISTS: the workstation can fetch the source (measured, see
+# uefi/probe.md) but cannot install an EDK II toolchain — `apt-get update` inside a
+# container never completes there (update_rc=124 after 200 s, then "E: Unable to
+# locate package python3"). A runner has the opposite problem: working apt and a fast
+# clone. So the compile step belongs here.
+#
+# WHERE THE COMMANDS COME FROM — not invented:
+#   * `./unixnu defconfig` + `./unixnu build firmware --uefi <Mu-Silicium>`:
+#     UniXNU's docs/porting/uefi-firmware.md ("Build").
+#   * Mu-Silicium's bootstrap: `./setup_env.sh -p apt` and
+#     `python3 build_uefi.py -d <codename>` — Mu-Silicium/Building.md.
+#   * runner image + apt bootstrap shape:
+#     Mu-Silicium/.github/workflows/active_devices.yml (`ubuntu-24.04`).
+#
+# THIS WORKFLOW HAS NEVER BEEN RUN. Treat the first dispatch as a debugging session.
+# Nothing here claims the firmware boots: a .fd artifact is a build product, not a
+# hardware result. When opd2511Pkg does not exist yet, the run is a negative result
+# and says so in the job summary.
+
+name: build uefi (opd2511)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'uefi/**'
+      - '.github/workflows/build-uefi.yml'
+
+env:
+  # Pinned, not floating. Same commit uefi/README.md and uefi/probe.md name.
+  MU_SILICIUM_REPO: Project-Silicium/Mu-Silicium
+  MU_SILICIUM_SHA: 08427148f2f344615b0106922aefdfaea6f1269c
+  UNIXNU_REPO: UniXNU/UniXNU
+  DEVICE_REPO: zhang1240/UniXNU-opd2511
+  # The device repo is followed at its default branch on purpose. No device SHA is
+  # pinned here: the commit current when this file was written is being rewritten out
+  # of that repo's history, and a public workflow must not be where a purged SHA
+  # survives. The pinned revision belongs in the upstream device record.
+  DEVICE_REF: main
+  # Upstream's own entry point for one device (Mu-Silicium/Building.md).
+  DEVICE_CODENAME: opd2511
+
+jobs:
+  # Cheap, runs today: tells you whether the package exists before burning an hour
+  # of runner time on a build that cannot produce anything.
+  check-package:
+    runs-on: ubuntu-24.04
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      # Device repo first, at the workspace root. It must run BEFORE any `path:`
+      # checkout: actions/checkout defaults to `clean: true`, which would delete an
+      # earlier checkout that is untracked in this repo (e.g. Mu-Silicium/).
+      - name: Check out the device repo (package source)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEVICE_REF }}
+
+      - name: Check out Mu-Silicium at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.MU_SILICIUM_REPO }}
+          ref: ${{ env.MU_SILICIUM_SHA }}
+          path: Mu-Silicium
+
+      - name: Is the port package in this repo?
+        id: check
+        run: |
+          set -eu
+          # The package is authored HERE (uefi/opd2511Pkg) and overlaid into the
+          # Mu-Silicium checkout before the build, because Mu-Silicium upstream must
+          # not be modified and has no Platforms/Oppo at the pinned commit.
+          dsc="uefi/opd2511Pkg/opd2511.dsc"
+          sha=$(cd Mu-Silicium && git rev-parse HEAD)
+          if [ -f "$dsc" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "found $dsc (overlay source)"
+            {
+              echo "### opd2511Pkg: present"
+              echo
+              echo "Overlaying \`$dsc\` onto Mu-Silicium @ \`$sha\` and building."
+              echo "Upstream has \`Platforms/Oppo\`: $(if [ -d Mu-Silicium/Platforms/Oppo ]; then echo yes; else echo 'no - the overlay creates it'; fi)"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::$dsc is missing from this repo - nothing to build. See uefi/README.md section 5."
+            {
+              echo "### opd2511Pkg: NOT PRESENT - no firmware was built"
+              echo
+              echo "\`$dsc\` is not in this repository, so the build job was skipped."
+              echo
+              echo "**This run proves nothing about the firmware; it is a negative result.**"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # The real build. Skipped until the package exists — a skipped job with an explicit
+  # summary is an honest signal; a red job with "file not found" is noise.
+  build-firmware:
+    needs: check-package
+    if: needs.check-package.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out UniXNU (build driver)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UNIXNU_REPO }}
+          path: UniXNU
+          submodules: recursive
+
+      - name: Check out the device repo (board.toml, defconfig)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DEVICE_REPO }}
+          ref: ${{ env.DEVICE_REF }}
+          path: UniXNU-opd2511
+
+      - name: Check out Mu-Silicium at the pinned commit, submodules included
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.MU_SILICIUM_REPO }}
+          ref: ${{ env.MU_SILICIUM_SHA }}
+          path: Mu-Silicium
+          submodules: recursive
+
+      - name: Overlay the port package into Mu-Silicium
+        run: |
+          set -eu
+          # Upstream is read-only for us: the package and its Resources/Configs entry
+          # are copied into the checkout instead of being committed to Mu-Silicium.
+          mkdir -p Mu-Silicium/Platforms/Oppo
+          # Source of truth is the device-repo checkout at UniXNU-opd2511/, not the
+          # workspace root (which holds UniXNU/ and Mu-Silicium/ at this stage).
+          # Four overlays, all authored here, none modifying upstream Mu-Silicium:
+          #   uefi/opd2511Pkg -> Platforms/Oppo/opd2511Pkg            (the platform)
+          #   uefi/opd2511.toml -> Resources/Configs/opd2511.toml     (boot-shim/FD/bootimg)
+          #   uefi/CanoePkg -> Silicon/Qualcomm/CanoePkg              (SM8850 SoC shim;
+          #     upstream has no SM8850 package, see CanoePkg.dsc.inc)
+          #   uefi/BootShim/BootShim.S -> BootShim/BootShim.S         (header size field
+          #     + cache maintenance before br x5; see docs/uefi-boot-path.md)
+          cp -a UniXNU-opd2511/uefi/opd2511Pkg Mu-Silicium/Platforms/Oppo/opd2511Pkg
+          cp -a UniXNU-opd2511/uefi/opd2511.toml Mu-Silicium/Resources/Configs/opd2511.toml
+          cp -a UniXNU-opd2511/uefi/CanoePkg Mu-Silicium/Silicon/Qualcomm/CanoePkg
+          cp -a UniXNU-opd2511/uefi/BootShim/BootShim.S Mu-Silicium/BootShim/BootShim.S
+          test -f Mu-Silicium/Platforms/Oppo/opd2511Pkg/opd2511.dsc
+          test -f Mu-Silicium/Resources/Configs/opd2511.toml
+          test -f Mu-Silicium/Silicon/Qualcomm/CanoePkg/CanoePkg.dsc.inc
+          grep -q 'FD_SIZE + (_Payload - _Head)' Mu-Silicium/BootShim/BootShim.S
+          # _Payload must come after the literal pool: unixnu bootimg asserts
+          # nm(_Payload) == len(shim); clang otherwise places pools after it.
+          grep -q '^\.ltorg' Mu-Silicium/BootShim/BootShim.S
+          awk '/^[.]ltorg/{l=NR} /^_Payload:/{p=NR} END{exit !(l && p && l < p)}' Mu-Silicium/BootShim/BootShim.S
+          echo "overlaid:"
+          find Mu-Silicium/Platforms/Oppo Mu-Silicium/Silicon/Qualcomm/CanoePkg Mu-Silicium/BootShim -type f | sort
+
+      - name: Install EDK II prerequisites
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential uuid-dev nasm python3 python3-venv python3-pip \
+            clang llvm lld git curl ca-certificates
+          # Mu-Silicium's own bootstrap; redundant with the list above, kept because
+          # it is the supported path. Drop it if it fights the runner image.
+          (cd Mu-Silicium && bash ./setup_env.sh -p apt)
+
+      - name: Build the firmware volume
+        run: |
+          set -eu
+          cd UniXNU
+          ./unixnu defconfig "${DEVICE_CODENAME}_defconfig" -D ../UniXNU-opd2511
+          ./unixnu build firmware --uefi ../Mu-Silicium
+
+      - name: Locate the FD and record its identity
+        id: fd
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -eu
+          # Every candidate is printed; the newest wins. The runner's checkout layout
+          # is not this workstation's, so nothing here assumes a particular Build/ path.
+          echo "SILICIUM_UEFI.fd candidates:"
+          find . -name 'SILICIUM_UEFI.fd' -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | tee /tmp/fd-list.txt || true
+          fd=$(awk 'NR==1 {print $2}' /tmp/fd-list.txt)
+          if [ -z "${fd:-}" ]; then
+            echo "::error::build finished but no SILICIUM_UEFI.fd was found; check [firmware].fd in board.toml"
+            exit 1
+          fi
+          sha=$(cd Mu-Silicium && git rev-parse HEAD)
+          echo "path=$fd" >> "$GITHUB_OUTPUT"
+          echo "mu_silicium=$sha" >> "$GITHUB_OUTPUT"
+          ls -l "$fd"
+          sha256sum "$fd"
+
+      - name: Upload the firmware volume
+        uses: actions/upload-artifact@v4
+        with:
+          # SHA in the name so two builds cannot be confused even if the pin moves.
+          name: SILICIUM_UEFI-opd2511-${{ steps.fd.outputs.mu_silicium }}
+          path: ${{ steps.fd.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+
+      # --- boot.img: RAM-boot image -------------------------------------------------
+      # Kernel field = gzip(BootShim + FD) + DTB, header v4, payload rides the ramdisk
+      # (unused for the first boot: --ramdisk none). All flags below were checked
+      # against UniXNU's cli.py:197-208 / bootimg.py:84 at 46e7331.
+
+      - name: Fetch the base DTB (release asset) and verify its SHA-256
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -eu
+          DTB_URL="https://github.com/zhang1240/UniXNU-opd2511/releases/download/dtb-base-v1/opd2511-base.dtb"
+          DTB_SHA="bd39a9f90c76bd95c4f5a7c8e59ab8084cc01af13ba24c5a93a3cad2801eb098"
+          curl -fsSL -o board.dtb "$DTB_URL"
+          got=$(sha256sum board.dtb | awk '{print $1}')
+          echo "dtb sha256: $got"
+          if [ "$got" != "$DTB_SHA" ]; then
+            echo "::error::DTB sha256 mismatch: expected $DTB_SHA, got $got"
+            exit 1
+          fi
+          ls -l board.dtb
+
+      - name: Pack boot.img (unixnu bootimg)
+        working-directory: ${{ github.workspace }}/UniXNU
+        env:
+          FD_REL: ${{ steps.fd.outputs.path }}
+        run: |
+          set -eu
+          # steps.fd.outputs.path is relative to the workspace root (e.g. ./UniXNU/Build/...).
+          FD_ABS="${GITHUB_WORKSPACE}/${FD_REL#./}"
+          test -f "$FD_ABS"
+          ./unixnu bootimg \
+            --uefi ../Mu-Silicium \
+            --fd "$FD_ABS" \
+            --dtb "${GITHUB_WORKSPACE}/board.dtb" \
+            --ramdisk none \
+            -D ../UniXNU-opd2511 \
+            -o "${GITHUB_WORKSPACE}/boot.img"
+
+      - name: Sanity-check boot.img
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -eu
+          test -f boot.img || { echo "::error::boot.img was not produced"; exit 1; }
+          size=$(stat -c %s boot.img)
+          echo "boot.img size: $size bytes"
+          if [ "$size" -gt 100663296 ]; then
+            echo "::error::boot.img ($size) exceeds the 96 MiB boot partition (100663296)"
+            exit 1
+          fi
+          sha256sum boot.img
+          echo "first 16 bytes:"
+          head -c 16 boot.img | od -An -tx1
+          file boot.img || true
+
+      - name: Upload boot.img
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-opd2511-${{ steps.fd.outputs.mu_silicium }}
+          path: ${{ github.workspace }}/boot.img
+          if-no-files-found: error
+          retention-days: 30

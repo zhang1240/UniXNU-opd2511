@@ -1,0 +1,136 @@
+# 采集 2026-12-15 16:07-16:30 (Asia/Shanghai)，设备 OPD2511，序列号已隐去。全部只读；未复制任何厂商文件，只记路径/大小/头几个字节。
+
+# 目的：查这 67 个文件里有没有时序表（porch/vtotal/DSC slice）。结论：没有。
+# cmd: adb shell "su -c 'ls -la /odm/etc/PanelChaplin'"（截断到前 70 行 + 总数）
+total 1540
+drwxr-xr-x  2 root root   3711 2026-06-24 22:28 .
+drwxr-xr-x 33 root root   2182 2026-06-24 22:28 ..
+-rw-r--r--  1 root root   1078 2026-06-24 22:28 AdjustValue
+-rw-r--r--  1 root root 144042 2026-06-24 22:28 Dark_Eye_Protect_Cinema.txt
+-rw-r--r--  1 root root 143895 2026-06-24 22:28 Dark_Eye_Protect_EP3.txt
+-rw-r--r--  1 root root 145129 2026-06-24 22:28 Dark_Eye_Protect_EsRGB.txt
+-rw-r--r--  1 root root 145129 2026-06-24 22:28 Dark_Eye_Protect_LsRGB.txt
+-rw-r--r--  1 root root 145183 2026-06-24 22:28 Dark_Eye_Protect_Nature.txt
+-rw-r--r--  1 root root 143895 2026-06-24 22:28 Dark_Eye_Protect_Vivid.txt
+-rw-r--r--  1 root root 143400 2026-06-24 22:28 Game_COMP3.txt
+-rw-r--r--  1 root root 139298 2026-06-24 22:28 Game_ColorInvert_Fliter.txt
+-rw-r--r--  1 root root 142912 2026-06-24 22:28 Game_FPS.txt
+-rw-r--r--  1 root root 142912 2026-06-24 22:28 Game_FPS_Fliter.txt
+-rw-r--r--  1 root root 142535 2026-06-24 22:28 Game_HighDynamicRange_Fliter.txt
+-rw-r--r--  1 root root 144258 2026-06-24 22:28 Game_MOBA.txt
+-rw-r--r--  1 root root 144609 2026-06-24 22:28 Game_MOBA_Fliter.txt
+-rw-r--r--  1 root root 143911 2026-06-24 22:28 Game_NightVision_Fliter.txt
+-rw-r--r--  1 root root 142999 2026-06-24 22:28 Game_OTOME.txt
+-rw-r--r--  1 root root 142912 2026-06-24 22:28 Game_OTOME_Fliter.txt
+-rw-r--r--  1 root root 143557 2026-06-24 22:28 Game_OldMovie_Fliter.txt
+-rw-r--r--  1 root root 143035 2026-06-24 22:28 Game_RPG.txt
+-rw-r--r--  1 root root 143400 2026-06-24 22:28 Game_Vivid_Fliter.txt
+-rw-r--r--  1 root root 153574 2026-06-24 22:28 Lut3D_311
+-rw-r--r--  1 root root 153561 2026-06-24 22:28 Lut3D_312
+-rw-r--r--  1 root root    510 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_1_100nit.odf
+-rw-r--r--  1 root root    510 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_1_2nit.odf
+-rw-r--r--  1 root root    510 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_1_max.odf
+-rw-r--r--  1 root root    510 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_2_100nit.odf
+-rw-r--r--  1 root root    510 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_2_2nit.odf
+-rw-r--r--  1 root root    510 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_2_max.odf
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Cinema_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Cinema_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Cinema_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_EP3_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_EP3_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_EP3_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_EsRGB_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_EsRGB_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_EsRGB_pGC.txt
+-rw-r--r--  1 root root  25926 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_HS
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_LsRGB_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_LsRGB_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_LsRGB_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Nature_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Nature_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Nature_pGC.txt
+-rw-r--r--  1 root root   5800 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Vivid_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Vivid_2nits_pGC.txt
+-rw-r--r--  1 root root   5800 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_Vivid_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Cinema_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Cinema_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Cinema_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_EP3_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_EP3_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_EP3_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_EsRGB_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_EsRGB_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_EsRGB_pGC.txt
+-rw-r--r--  1 root root  25920 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_HS
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_LsRGB_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_LsRGB_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_LsRGB_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Nature_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Nature_2nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Nature_pGC.txt
+-rw-r--r--  1 root root   5800 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Vivid_100nits_pGC.txt
+-rw-r--r--  1 root root   4521 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Vivid_2nits_pGC.txt
+-rw-r--r--  1 root root   5800 2026-06-24 22:28 XN251_p_d_dsc_video_mode_panel_game_color_enhance_Vivid_pGC.txt
+-rw-r--r--  1 root root  16332 2026-06-24 22:28 panelchaplin
+--count--
+67
+
+# cmd: panelchaplin（纯文本 key=value，16 KB）头部 + 键名尾部
+# 说明：ParamVersion=5、FWVersion=2122720、PanelCalibration=1、TargetOdf=5 等标定/开关项；键名全是 XN251_p_d_dsc_video_mode_panel_<模式>_<nit> 与 readmode/GameEnhanceXY，映射到 odf/txt 文件；无任何 porch/vtotal/slice 值
+LogLevel=1
+#if ParamVersion changed, cocf.fw will be regenerated
+ParamVersion=5
+FWVersion=2122720
+PanelCalibration=1
+PanelNitsCalibration=1
+CMDebug=1
+inParam100nits=1
+DualInterpolation=1
+ForcePanelIdMatch=1
+GammaCorrection=1
+GammaWK=1
+--keys-tail--
+XN251_p_d_dsc_video_mode_panel_game_color_enhance_Nature_2nits
+XN251_p_d_dsc_video_mode_panel_game_color_enhance_EP3_2nits
+XN251_p_d_dsc_video_mode_panel_game_color_enhance_EsRGB_2nits
+XN251_p_d_dsc_video_mode_panel_readmode_2nits_srgb
+XN251_p_d_dsc_video_mode_panel_readmode_2nits_p3
+
+XN251_p_d_dsc_video_mode_panel_Cinema_GameEnhanceXY
+XN251_p_d_dsc_video_mode_panel_Nature_GameEnhanceXY
+XN251_p_d_dsc_video_mode_panel_Vivid_GameEnhanceXY
+XN251_p_d_dsc_video_mode_panel_LsRGB_GameEnhanceXY
+XN251_p_d_dsc_video_mode_panel_EP3_GameEnhanceXY
+XN251_p_d_dsc_video_mode_panel_EsRGB_GameEnhanceXY
+
+# cmd: .odf 与 _HS 与 AdjustValue 的头部（证明是不透明二进制 / 无时序）
+# .odf = 510 B，float 三元组（亮度/色度标定），非时序表；_HS = 纯文本偏移表，几乎全 0，偶有 -2；AdjustValue = 1078 B 全 0
+===odf===
+0000000  \0  \0 200   ? 377  \0  \0  \0 377  \0  \0  \0 377  \0  \0  \0
+0000020   <   +   &   D   N 022   /   D 375 262   c   D 340  \0  \0  \0
+0000040 340  \0  \0  \0 340  \0  \0  \0   G  \b 373   C  \f   _ 004   D
+0000060  \a 201   ,   D 300  \0  \0  \0 300  \0  \0  \0 300  \0  \0  \0
+0000100   G 266 264   C 353 236 275   C   I 247 364   C 240  \0  \0  \0
+0000120 240  \0  \0  \0 240  \0  \0  \0 323 030   r   C   + 231   ~   C
+0000140   / 234 243   C 200  \0  \0  \0 200  \0  \0  \0 200  \0  \0  \0
+0000160 346   ! 025   C 313   > 035   C 356 223   H   C   `  \0  \0  \0
+===hs===
+0000000   0  \n   0  \n   0  \n   0  \n   0  \n   0  \n   0  \n   0  \n
+*
+0011400   0  \n   0  \n   -   2  \n   0  \n   0  \n   0  \n   0  \n   0
+0011420  \n   0  \n   0  \n   0  \n   0  \n   0  \n   0  \n   0  \n   0
+*
+0014240  \n   0  \n   0  \n   -   2  \n   0  \n   0  \n   0  \n   0  \n
+0014260   0  \n   0  \n   0  \n   0  \n   0  \n   0  \n   0  \n   0  \n
+*
+===adjust===
+0000000   0  \r  \n   0  \r  \n   0  \r  \n   0  \r  \n   0  \r  \n   0
+0000020  \r  \n   0  \r  \n   0  \r  \n   0  \r  \n   0  \r  \n   0  \r
+0000040  \n   0  \r  \n   0  \r  \n   0
+0000050
+===sizes===
+    510 XN251_p_d_dsc_video_mode_panel_1_max.odf
+  25926 XN251_p_d_dsc_video_mode_panel_HS
+   1078 AdjustValue
+ 153574 Lut3D_311
+ 181088 total

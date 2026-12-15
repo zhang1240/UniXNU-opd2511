@@ -1,0 +1,68 @@
+##
+# Boot-shim / UEFI FD / boot-image configuration for opd2511.
+#
+# This file does NOT live in the package directory upstream: build_uefi.py looks
+# for it at Resources/Configs/<device>.toml. The workflow copies it there
+# (uefi/opd2511.toml -> Mu-Silicium/Resources/Configs/opd2511.toml) together with
+# uefi/opd2511Pkg -> Mu-Silicium/Platforms/Oppo/opd2511Pkg.
+#
+# Field meanings: Mu-Silicium's docs and Resources/Configs/pagani.toml.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+#
+# Boot Shim Configs
+#
+[boot_shim]
+# MEASURED-BY-PROXY, not a DT value: the stock boot_b kernel field is an
+# uncompressed ARM64 Image with the ARM64 header (ARMd at +56; stock-boot backup,
+# docs/uefi-boot-path.md). Two failed boots with gzip+headerless both went
+# logo -> black -> EDL, so this ABL almost certainly requires that header.
+#
+# true is now usable only because `uefi/BootShim/BootShim.S` (overlaid by the
+# workflow) fixes _StackSize to FD_SIZE + (_Payload - _Head): unixnu bootimg's
+# compile_shim asserts shim[56:60] == "ARM\x64" and
+# unpack_from("<QQ", shim, 8) == (base, len(shim) + size), while stock Mu-Silicium
+# BootShim.S at 0842714 wrote FD_SIZE only. Without that overlay the check fails.
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+#
+[uefi_fd]
+# CHOSEN, derived from the measured layout (docs/uefi-boot-path.md):
+#
+# With requires_kernel_header = true the image is NOT compressed: kernel field =
+# BootShim (header + code) + FD, then the DTB. ABL loads it at load_base 0xC7800000,
+# so the FD in the image sits at 0xC7800000 + shim_size (~0x100-0x200 bytes; exact
+# size only known after unixnu bootimg compiles the shim). BootShim copies FD_SIZE
+# bytes FORWARD from there to FD_BASE, so FD_BASE must not overlap the source:
+# old 0xC7900000 overlapped a 3 MiB source starting 0xC7800040 and corrupted the FD.
+#
+# 0xC7B01000 = page_align_up(0xC7800000 + 0x300000 + shim). It holds as long as the
+# header+cache-clean shim is <= 4096 bytes (it is ~200); if the shim ever grows
+# past 4 KiB this moves by one page. Must equal UEFI_FD in MemoryMapLib.c
+# (both were shifted together); the stack moved to 0xC800E000 in the DSC.
+#
+# The size is the safer half: 0x300000 (3 MiB) is what every comparable platform
+# uses, and unixnu bootimg checks --fd against it (bootimg.py:87-90).
+base = 0xC7B01000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+# UNCOMPRESSED (MEASURED: stock kernel field is an uncompressed ARM64 Image with
+# header; docs/uefi-boot-path.md). The previous gzip build never reached our code
+# on hardware (logo -> black -> EDL twice).
+kernel_compression = "none"
+append_dtb         = true
+
+#
+# Android Boot Image Configs
+#
+[boot_image]
+# MEASURED: this unit's boot_b is header v4 (docs/boot-image.md).
+header_version = 4
