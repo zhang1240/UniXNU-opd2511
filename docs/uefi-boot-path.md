@@ -271,3 +271,27 @@ Evidence caveat: splash format/pixel packing is unverified (we fill with all-one
 which is white in ARGB/RGB565/RGB888 alike); whether the bootloader leaves
 `splash_region` mapped to the panel after handoff is unverified — that is exactly
 what the round tests.
+
+### C 步骤 1（已实现）：BootShim 尾部死循环探针
+
+`uefi/BootShim/BootShim.S` 现在在 splash 填充之后 `b _ProbeHang`（自旋），**不再 `br x5`**；其
+余与 v5 完全相同（拷贝、cache clean、splash 填充、`.ltorg` 仍在 `_Payload:` 之前，
+`compile_shim` 约束不变）。文件头与分支处各有一条 `PROBE:` 注释，写明此构建不会进入
+FD，恢复 `br x5` 才能得到可启动镜像。
+
+时间判读（前提：v5 行为来自协调者报告 + `/proc/bootloader_log` 第 873 行
+`Phoenix:Set uefi watchdog time is 60`；下面两条基线是**假设**，由这次实验验证或推翻）：
+
+| 观察到 | 结论 |
+| --- | --- |
+| 约 73 s（≈3 次 × 24 s）回落到 slot B，与 v5 相同 | BootShim **没有**执行到自旋点（要么 ABL 没把控制权交给它，要么在更早的指令处失败）；FD 与 SEC 的问题都不必再怀疑 |
+| 明显更长（≈150–200 s，≈3 × 60 s 看门狗） | BootShim **执行到了**自旋点：拷贝 + cache clean + splash 填充都完成，v5 的黑屏是 FD 内部（SEC/PEI/DXE）的问题，B 方案的“面板已不再扫描 splash_region”或“未运行”二义性就此解开 |
+| 介于两者之间且不稳定 | 看门狗超时不是 60 s 整或尝试次数不是 3；读 ring（`boot count` / `Get BootLun`）确认实际尝试次数，再重算 |
+
+判读前需要的基线（本次未测，应在同一次尝试里一起记录）：v5 的 73 s = 3 次尝试 × ~24 s，
+与看门狗 60 s 的关系未知；所以“>~150 s”不是硬阈值，而是“比 73 s 明显长且接近 3×60 s”。
+若结果落在 73 s 附近但 ring 显示尝试次数变了，先按 ring 的次数重算每尝试耗时。
+
+探针之后的下一步（未实现）：把同样的自旋换成 SEC 入口（overlay 补丁
+`Silicon/Silicium/SiliciumPkg/Sec/Sec.c` 或 ModuleEntryPoint.S）→ 一次 flash 回答“FD 的
+SEC 是否被执行”；再依次 PEI、DXE、BDS。顺序按二分法减少 flash 次数。

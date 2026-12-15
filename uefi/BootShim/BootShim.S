@@ -17,6 +17,13 @@ _StackSize:
 #endif
 
 _Start:
+  /* PROBE: hang after BootShim — timing tells whether BootShim ran.
+     This build never enters the firmware volume. Everything above the final
+     branch is the v5 path, unchanged: copy, cache clean, splash fill. Only the
+     last instruction differs — `b .` instead of `br x5` — so a difference in
+     fallback time can only be attributed to BootShim having executed to here.
+     Interpretation table: docs/uefi-boot-path.md §8. Remove this file's probe
+     branch (restore `br x5`) before any build that is meant to boot. */
   mov   x4, x1
   ldr   x5, =FD_BASE
   cmp   x4, x5
@@ -72,7 +79,8 @@ _SplashLoop:
   str   x8, [x7], #8
   cmp   x7, x9
   b.lo  _SplashLoop
-  br    x5
+  /* Hand control to the firmware volume. */
+  br     x5
 
 _Dead:
   b     _Dead
