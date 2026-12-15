@@ -152,6 +152,10 @@ jobs:
           test -f Mu-Silicium/Resources/Configs/opd2511.toml
           test -f Mu-Silicium/Silicon/Qualcomm/CanoePkg/CanoePkg.dsc.inc
           grep -q 'FD_SIZE + (_Payload - _Head)' Mu-Silicium/BootShim/BootShim.S
+          # _Payload must come after the literal pool: unixnu bootimg asserts
+          # nm(_Payload) == len(shim); clang otherwise places pools after it.
+          grep -q '^\.ltorg' Mu-Silicium/BootShim/BootShim.S
+          awk '/^[.]ltorg/{l=NR} /^_Payload:/{p=NR} END{exit !(l && p && l < p)}' Mu-Silicium/BootShim/BootShim.S
           echo "overlaid:"
           find Mu-Silicium/Platforms/Oppo Mu-Silicium/Silicon/Qualcomm/CanoePkg Mu-Silicium/BootShim -type f | sort
 

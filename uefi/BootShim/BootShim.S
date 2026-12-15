@@ -42,13 +42,14 @@ _Entry:
        2. this cache maintenance block.
      Everything else is upstream BootShim.S at Mu-Silicium 0842714. */
   dsb   sy
-  ldr   x4, =FD_BASE
+  mov   x4, x5          /* FD_BASE (x5 is set on both paths above) */
   ldr   x6, =FD_SIZE
+  add   x6, x6, x4      /* end = FD_BASE + FD_SIZE */
 _CleanLoop:
   dc    cvau, x4
   add   x4, x4, #64
-  subs  x6, x6, #64
-  b.ne  _CleanLoop
+  cmp   x4, x6
+  b.lo  _CleanLoop
   dsb   ish
   ic    iallu
   dsb   sy
@@ -60,5 +61,10 @@ _Dead:
 
 .text
 .align 4
+/* All literal pools must be dumped BEFORE _Payload: (clang otherwise places a pool
+   after it). _Payload must be the LAST label in .text: unixnu bootimg requires
+   nm's _Payload offset == len(shim), and _StackSize is FD_SIZE + (_Payload - _Head).
+   Do not add a new `ldr x?, =sym` after this .ltorg. */
+.ltorg
 
 _Payload:

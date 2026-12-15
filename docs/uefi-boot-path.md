@@ -157,7 +157,14 @@ On hardware (needs the user + privileged fastboot, one attempt at a time, RAM-on
 - `uefi/BootShim/BootShim.S`: overlay of upstream 0842714 with the two hunks that
   matter for booting — `_StackSize = FD_SIZE + (_Payload - _Head)` and a
   D-cache-clean + `ic iallu` + `dsb`/`isb` sequence before `br x5`. Workflow
-  overlays it and greps for the `_StackSize` line.
+  overlays it and checks the `_StackSize` line, a `.ltorg` directive, and that
+  `.ltorg` precedes `_Payload:`.
+  Run 49527148705 showed why the ordering is load-bearing: clang placed a literal
+  pool AFTER `_Payload`, and `compile_shim` rejected it with "a literal pool or
+  padding separates the _Payload label from the appended firmware volume"
+  (`nm(_Payload)` must equal `len(shim)`). The cache loop now reuses x5 (FD_BASE)
+  and adds FD_SIZE instead of loading new literals, and `.ltorg` dumps all pools
+  before `_Payload:`; no `ldr =sym` may follow it.
 - `uefi/opd2511.toml`: `requires_kernel_header = true`,
   `kernel_compression = "none"`, `[uefi_fd] base = 0xC7B01000`.
 - `MemoryMapLib.c`: the whole relocated UEFI block shifted by `+0x201000` so
@@ -166,3 +173,64 @@ On hardware (needs the user + privileged fastboot, one attempt at a time, RAM-on
 - Still to confirm after the next build: the compiled shim's actual size (printed
   in the bootimg log), header magic at +56, and that the kernel field is no longer
   gzip.
+
+## 7. 从同平台移植借鉴（lafa / fairlady 事实摘录）
+
+Source refs read 2026-12-15 (api.github.com): `ky554640/UniXNU-lafa` @ main (pushed
+2026-11-10), `Osilvfe/UniXNU-fairlady` @ main. Older upstream branch of
+`UniXNU-fairlady` etc. not compared.
+
+1. **lafa 的 boot.img 也是 gzip**, and its ABL accepted it: `docs/首次上机记录.md`
+   says 镜像内容 = `gzip(BootShim + SILICIUM_UEFI.fd) + 原厂 vendor_boot 的 14 个 DT 集合`,
+   Android header v4, no ramdisk, no cmdline; "OEM ABL 接受带 DT 集合的 header v4 镜像
+   ✅", "BootShim 跳转 ✅ 成功把控制权交给 FD", firmware ran 5–10 s then the
+   bootloader reset (not a kernel panic). So the realme SM8850 ABL — BBK-family,
+   likely shared with OPPO — does accept a gzip kernel field. This weakens C1 above
+   as *the* explanation for our silent EDL; the difference that remains is **C2**:
+   lafa's `FD_BASE = 0xC6900000` (wsl_install/build-uefi.sh: `-D FD_BASE=0xC6900000
+   -D FD_SIZE=0x300000 -D FD_BLOCKS=768`) sits **below** `load_base 0xC7800000`, so
+   their copy is non-overlapping, whereas our old 0xC7900000 overlapped the source.
+   It also confirms `0xC7800000` is the board's reserved "Kernel" window
+   (lafa board.toml comment) — the same base we measured.
+
+2. **Their header text_offset is LOAD_BASE, not FD_BASE.** `wsl_install/patch-bootimg-loadbase.py`
+   patches `compile_shim` to take `load_base` and check
+   `struct.unpack_from("<QQ", shim, 8) == (load_base, len(shim)+size+payload_size)`.
+   Our overlay keeps upstream's `_StackBase = FD_BASE` (unpatched `unixnu` asserts
+   `(base, len+size)` where base is `[uefi_fd].base`); pagani-type boards ship the
+   same upstream form and boot, so this is probably ignored by ABL — but it is a
+   known difference from the only SM8850 port that has booted.
+
+3. **BootShim/header plumbing lafa needed for the payload** (patches/README.md):
+   `LOAD_BASE`/`text_offset` distinct from `FD_BASE` "so the boot loader places the
+   combined shim + firmware + payload image in the reserved Kernel window instead of
+   clobbering the SEC/DXE heaps that sit right after the firmware run address"; the
+   payload is left in place and handed to SEC via x1/x2 (`gSecPayloadBase/Size` HOB).
+   Our build has no embedded payload (first boot uses `--ramdisk none`), so only the
+   header-size and cache-clean hunks were taken.
+
+4. **lafa's defconfig includes the three diagnostics we deliberately left out**:
+   `CONFIG_XNU_NATIVE_ARCH_TIMER=y`, `CONFIG_XNU_DT_PANIC_REGION=y`,
+   `CONFIG_XNU_BOOT_PROGRESS=y`, `CONFIG_XNU_EARLY_BOOT_PROGRESS=y` (and
+   `CONFIG_XNU_NATIVE_UFS=y`, which we do not have). For a board with no UART, the
+   progress/panic ones are how a silent crash becomes a readable failure on GOP
+   (lafa README: BootProgress renders S1–S6 on the framebuffer) — worth turning on
+   once SEC/DXE can reach a framebuffer, not before (no display DXE on ours).
+
+5. **lafa board.toml values that are platform-shared, not board-specific**:
+   `load_base = 0xC7800000`, `dram_size = 0x20000000` (512 MiB, their ADT window),
+   `owned_memory_size = 0x10000000`, kernel args `-v serial=0 debug=0x14e cpus=1
+   kt_fixed_zones=240`. Only `load_base` matches our measured value; their dram/owned
+   numbers are theirs (and ours must stay the measured 110 MiB window — see
+   board.toml notes about the 256 MiB ADT floor).
+
+6. **fairlady** (`Osilvfe/UniXNU-fairlady`): board.toml pins
+   `expected_fd_sha256` / `expected_shim_sha256` (`[bootimg]`), uses
+   `payload.adt.chip_id = "0x8850"` (note: different key/name from our
+   `[platform].msm_id = "0x295"` from the DT), `dram_size = 0x100000000`,
+   `owned_memory_size = 0x100000000`, `kt_fixed_zones=240 native-ufs-root=1
+   sheng-pmgr=2` and many `offline-legacy-*` args. `docs/current-boot.md` is a 105 KB
+   GPU-probe run log; I found no mention of FD_BASE, BootShim size, gzip, load_base,
+   signature_size or EDL — it is past the UEFI stage and not a source of boot-chain
+   lessons. Its pinning of expected FD/shim sha256 is a practice we could adopt in
+   CI once the build is stable.
