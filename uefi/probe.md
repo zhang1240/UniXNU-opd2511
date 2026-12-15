@@ -72,9 +72,20 @@ There was already a cache of images pulled through Chinese registry mirrors
 | `docker pull debian:bookworm-slim` (docker.io) | **72.1 s**, digest `sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e`, 113552730 bytes |
 | `docker pull docker.m.daocloud.io/library/debian:bookworm-slim` | **106.3 s**, `sha256:e67eeead…ce0e` — byte-identical digest |
 
+The daemon has four Chinese mirrors configured, and it names them itself:
+
+```
+$ docker info --format '{{json .RegistryConfig.Mirrors}}'
+["https://docker.1ms.run/","https://docker.m.daocloud.io/","https://dockerproxy.net/","https://docker.xuanyuan.me/"]
+$ docker info --format 'driver={{.Driver}} os={{.OperatingSystem}}'
+driver=overlayfs os=Docker Desktop
+```
+
 So `docker.io` itself is reachable from here and the mirror is not needed for the
 base image; it is a fallback that yields the same content, which is why the
 Dockerfile pins the digest and leaves the mirror to the caller.
+
+@@UBUNTU_PULL@@
 
 One dead end worth recording: the `# syntax=docker/dockerfile:1` directive makes
 BuildKit fetch a 15.19 MB frontend image from `docker.io` before the first
@@ -123,20 +134,28 @@ real `Pkg` layout, and `UniXNU/UniXNU`'s `docs/porting/uefi-firmware.md`.
 
 ## 4. Source download: measured throughput
 
-`codeload.github.com` serves the tarball, but slowly:
+`codeload.github.com` serves the tarball, but slowly. Two measurements, both cut
+short by a budget rather than by a protocol error — the bytes flow, the rate does
+not allow a session-sized download:
 
-| Measurement | Value |
-| --- | --- |
-| Request | `https://codeload.github.com/Project-Silicium/Mu-Silicium/tar.gz/refs/heads/main` |
-| Response | `200 OK`, `application/x-gzip`, no `content-length` |
-| Received before the 300 s budget expired | **2,165,531 bytes** (2.07 MiB) |
-| Instantaneous rate near the end | 15,051 B/s over a 10 s window |
-| Repository size (GitHub API) | 135953 KB ≈ 136 MB |
+| Target | Budget | Bytes received | Rate |
+| --- | --- | --- | --- |
+| `UniXNU/UniXNU` tarball | 120 s | **2,103,549** (2.01 MiB) | ~17.5 KB/s |
+| `Project-Silicium/Mu-Silicium` tarball | 300 s | **2,165,531** (2.07 MiB) | ~15 KB/s (15,051 B/s over a 10 s window near the end) |
 
-At ~15 KB/s the firmware tree alone is roughly **2.5 hours**, before its
-submodules (`Common/Mu`, `Mu_Basecore`, `Binaries`, OpenSSL …). That is why this
-probe did not attempt to assemble the tree: a download that cannot finish inside a
-working session is not a build input, it is a background job.
+Repository sizes from the GitHub API: `UniXNU/UniXNU` 19690 KB, `Mu-Silicium`
+135953 KB. At this rate the UniXNU tree is ~15 minutes and the firmware tree alone
+is roughly **2.5 hours**, before its submodules (`Common/Mu`, `Mu_Basecore`,
+`Binaries`, OpenSSL …). That is why this probe did not assemble the tree: a
+download that cannot finish inside a working session is not a build input, it is a
+background job.
+
+Exact failure mode when the budget runs out, for the record:
+
+```
+status=200 OK type=application/x-gzip len=null
+FAILED after 2103549 bytes (120.0s): AbortError "This operation was aborted"
+```
 
 ## 5. Network from inside a container
 
